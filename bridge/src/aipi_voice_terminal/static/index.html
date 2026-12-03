@@ -25,8 +25,19 @@
 <div class="page-heading"><div><p class="eyebrow">AIPI Voice Terminal / Software preview</p><h1>Device workspace</h1><p class="muted" id="selection">Choose a software device to test Hermes voice.</p></div><span class="session" id="security">Locked</span></div>
 <section id="access" class="panel" aria-labelledby="access-title">
   <h2 id="access-title">Workspace access</h2>
-  <form id="unlock-form"><label for="admin-token">Admin token</label><div class="access-row"><input id="admin-token" type="password" autocomplete="off" spellcheck="false" required><button type="submit">Sign in</button><button id="lock" type="button" disabled>Lock workspace</button></div></form>
-  <p class="small muted">Kept in memory until you lock or reload. Hermes credentials stay on the server.</p>
+  <p id="token-guidance" class="small muted">Use the admin token configured by whoever installed this bridge. It is not your Hermes or speech-provider API key.</p>
+  <form id="unlock-form"><label for="admin-token">Admin token</label><div class="access-row"><input id="admin-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-guidance token-storage" required><button type="submit">Sign in</button><button id="lock" type="button" disabled>Lock workspace</button></div></form>
+  <p id="token-storage" class="small muted">Kept only in this page's memory. Paste it again after a reload or when you lock the workspace; saved device settings remain on the server.</p>
+  <details id="token-help" class="small">
+    <summary>Where do I find my admin token?</summary>
+    <ul>
+      <li><strong>Environment variable:</strong> use the value supplied as <code>AIPI_ADMIN_TOKEN</code> when the bridge was started.</li>
+      <li><strong>Private file:</strong> if the installer configured <code>AIPI_ADMIN_TOKEN_FILE</code>, use the value inside that file, not its filename.</li>
+    </ul>
+    <p>On the machine running the bridge, check its startup or service configuration to identify which method was used. Retrieve the matching token from your password manager or the configured private file over a secure connection. There is no default token or universal token-file location.</p>
+    <p>If you do not manage this server, ask the person who installed the bridge. This page cannot display or recover the token. Keep it private; do not put it in a URL, screenshot or public issue.</p>
+    <p><a href="https://github.com/TheOneAndOnlyMilkman/aipi-voice-terminal-hermes/blob/hermes/bridge/README.md#credentials-and-serving" target="_blank" rel="noopener noreferrer">Installation guide: credentials and serving</a></p>
+  </details>
 </section>
 <div id="workspace" hidden>
 <section class="panel" aria-labelledby="voice-title">

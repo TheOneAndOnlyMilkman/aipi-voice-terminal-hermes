@@ -12,6 +12,26 @@ test('turn states never claim unknown or approval is completed',async()=>{
   assert.equal(turnView({status:'approval_required'}).blocked,true);
   assert.equal(turnView({status:'transcribing'}).busy,true);
 });
+test('locked workspace explains the operator-provided admin token without exposing it',async()=>{
+  const html=await readFile(new URL('index.html',staticURL),'utf8');
+  const access=html.match(/<section id="access"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(access,'workspace access section missing');
+  assert.match(access,/aria-describedby="token-guidance token-storage"/);
+  assert.match(access,/<details id="token-help"/);
+  assert.match(access,/<summary>Where do I find my admin token\?<\/summary>/);
+  assert.match(access,/AIPI_ADMIN_TOKEN<\/code>/);
+  assert.match(access,/AIPI_ADMIN_TOKEN_FILE<\/code>/);
+  assert.match(access,/value inside that file, not its filename/);
+  assert.match(access,/no default token or universal token-file location/);
+  assert.match(access,/ask the person who installed/);
+  assert.match(access,/not your Hermes or speech-provider API key/);
+  assert.match(access,/id="token-storage"[^>]*>[\s\S]*?reload/);
+  assert.match(access,/README\.md#credentials-and-serving/);
+  const input=access.match(/<input id="admin-token"[^>]*>/)?.[0];
+  assert.ok(input);assert.doesNotMatch(input,/\svalue\s*=/);
+  assert.doesNotMatch(access,/\/home\/|\/Users\/|BEGIN [A-Z ]*PRIVATE KEY/);
+});
+
 test('API client sends credential only in header and errors remain text',async()=>{
   const {makeAPI}=await import(new URL('protocol.mjs',staticURL));
   let seen;
