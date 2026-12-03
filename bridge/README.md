@@ -121,7 +121,7 @@ data_dir = "./private-data"
 cache_dir = "./private-cache"
 hermes_origin = "http://127.0.0.1:8642"
 hermes_speech_origin = "http://127.0.0.1:9119"
-hermes_profile = "default" # Speech profile; match the profile served by your Runs API.
+hermes_profile = "default" # Default agent/speech profile; match the unprefixed Runs API.
 host = "127.0.0.1"
 port = 8787
 elevenlabs_voices = [] # Add only your available provider voice IDs; not API keys.
@@ -136,6 +136,59 @@ Relative TOML paths resolve from the command's working directory, not the TOML
 file. No config is auto-discovered. No secret fields are permitted in TOML.
 
 ## Follow Hermes voice settings
+
+The option reads **Use Hermes Voice Settings ([provider])**, with the current
+provider discovered for the selected device's agent. If discovery fails, it says
+`provider unavailable`, not a stale provider name or a fallback to Edge.
+
+## Choosing an agent
+
+The workspace lists profiles from authenticated `GET /api/profiles`, using their
+canonical IDs for routing and their display names for labels. Merely being
+installed, or reporting a running gateway, is not enough. Additional profiles
+are disabled unless the operator explicitly configures a connection:
+
+```toml
+[bridge.agents.voice-assistant] # Replace with your installed canonical profile ID.
+api_key_file = "./private-secrets/voice-assistant-api"
+speech_session_file = "./private-secrets/voice-assistant-session.json"
+# Alternative to speech_session_file: speech_token_file = "./private-secrets/voice-assistant-speech"
+# For a separate profile listener, set literal loopback origins explicitly:
+# hermes_origin = "http://127.0.0.1:8643"
+# hermes_speech_origin = "http://127.0.0.1:9121"
+```
+
+Provision those files privately through your installation's supported auth
+flows. Do not copy a default-profile refresh session and change its profile:
+native grants and the bridge session file can both be profile-bound. Use an
+independent authorized session for each target. The bridge never reads another
+profile's `.env`, creates API keys, edits Hermes settings, or starts its services.
+Credential values are not accepted in this TOML; private filenames are.
+
+The configured default uses the existing unprefixed `/v1/runs` connection.
+Additional profiles use `/p/<profile>/v1/runs` for submission and the same prefix
+for polling. The listener must actually serve that profile and accept its key.
+Before enabling a choice, the bridge checks authenticated
+`GET /p/<profile>/v1/capabilities` and requires `features.run_submission: true`.
+The default choice checks `/v1/capabilities`. These checks do not invoke a model
+or prove generation/speech works. Older or incompatible listeners can leave the
+current default conversation usable while selection reports unverified access;
+there is no automatic compatibility fallback for a named target.
+
+Choose a profile, then **Use this agent**. Each device/profile pair has its own
+persistent session and last-turn view; switching back resumes that profile's
+history. Legacy sessions/turns are pinned to their original default profile on
+upgrade. Switching increments the device revision and discards an unsent clip.
+Active/unknown/approval-required turns block switching across all profiles.
+The server rechecks revision, revocation and activity after network probes.
+
+Admin-only `GET /api/agents` returns sanitized labels/readiness. Admin-only
+`PUT /api/devices/{id}/agent` accepts `profile` and `expected_revision`.
+`GET /api/speech?device_id=<id>` returns that device's selected speech profile.
+Device credentials cannot change agent selection or enumerate the profile list.
+Specialists are not enabled automatically; only an operator can add a target.
+
+## Inherited speech connection
 
 This mode asks Hermes to generate reply audio using its current TTS settings.
 It follows later changes to the provider, model, voice and speed. The bridge

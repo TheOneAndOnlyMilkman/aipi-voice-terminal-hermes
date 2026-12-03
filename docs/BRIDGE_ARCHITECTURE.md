@@ -48,6 +48,22 @@ conversation dispatch. No credentials appear in the AIPI metadata response.
 
 ## Durable authority and ambiguity
 
+Profile discovery is not authorization. The default connection is retained;
+additional operator-configured targets have private key/session file references
+and literal loopback origins. Authenticated capability probes verify Runs
+submission support without generation. Named submissions/polls use the same
+`/p/<profile>` prefix and key. Target credentials and speech objects are cached
+per process so one renewable-session lock is shared across concurrent requests.
+Only STT/custom speech is shared; inherited speech uses the selected profile.
+
+Additive SQLite tables pin original sessions and turn ownership, keep one session
+per device/profile and one selected profile per device. Original device rows,
+tokens, settings and turn content are not rewritten on startup. Each admitted
+turn durably records its profile and captures session/settings before dispatch.
+The selector is admin-only, revision-checked, and blocked by any active or
+unresolved device turn, including after its network awaits. No agent fallback,
+service activation, profile mutation or credential discovery from disk occurs.
+
 Each software device has a random credential stored as a hash, a dedicated session,
 revisioned non-secret settings and revocation state. A UUID request ID is unique
 within that device. Digest binding covers audio bytes, content type and desired

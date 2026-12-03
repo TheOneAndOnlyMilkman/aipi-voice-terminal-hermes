@@ -24,7 +24,8 @@ The browser workspace lets you create a software test device, record a question,
 and hear your Hermes agent's reply. It also shows saved settings and transcripts.
 It does not set up the physical device's Wi-Fi or install firmware.
 
-New software devices default to **Follow Hermes voice settings**. Once the
+New software devices default to **Use Hermes Voice Settings ([provider])**; the
+provider name comes from discovery. Once the
 installer connects the bridge to Hermes's authenticated speech service, replies
 use that Hermes profile's current provider, model, voice and speed. For example,
 if you use Gemini for TTS in Hermes, the bridge asks Hermes to generate the
@@ -36,6 +37,14 @@ API does not accept a different provider for each request, so the list is not a
 second provider switch that secretly changes your Desktop settings. For a
 separate device voice, the bridge still offers its own Edge and ElevenLabs
 adapters. Existing saved device choices are preserved when you upgrade.
+
+The **Hermes agent** selector discovers configured profiles and uses their friendly
+names. The installer must enable each additional connection with that profile's
+own Runs credentials and, for inherited voice, authorized speech access. Installed
+but unconnected profiles appear unavailable; the bridge does not start agents or
+borrow another profile's keys. Each device keeps a separate conversation with
+each agent. Switching back resumes that agent's history, and inherited voice
+follows the selected agent. Active or unresolved work blocks switching.
 
 Speech input remains a separate choice: local faster-whisper or ElevenLabs.
 Online speech providers receive your audio or reply text and may charge for use;

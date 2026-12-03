@@ -7,7 +7,11 @@ Hermes Runs bridge, durable software-device session/idempotency/unknown guards,
 independent installed faster-whisper or ElevenLabs STT, Follow Hermes TTS with
 dynamic provider/setup discovery, custom Edge/ElevenLabs overrides, server-side
 environment/file credentials and optional renewable speech sessions, explicit model setup,
-read-only doctor, offline fixture tests and bridge-only CI.
+read-only doctor, offline fixture tests and bridge-only CI. The workspace also
+discovers installed agent profiles, enables operator-configured authenticated
+connections, and keeps separate persistent conversations per device/profile.
+Inherited speech and its discovery-populated option label follow the selected
+agent. Installed profiles without usable connections remain disabled.
 
 Offline fixtures are not live-provider certification. Fresh-environment package
 installation, independent code review and operator-authorized live capability/

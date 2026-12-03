@@ -25,6 +25,13 @@ Metadata is explicitly allowlisted; the bridge does not call the credential-
 bearing client-direct voice-config endpoint or return full Hermes config.
 
 Transcripts, replies and output audio persist locally until operator cleanup.
+Agent discovery exposes only validated profile IDs, labels and connection
+status. Additional targets require explicit operator configuration and private
+credential files; installed directories are not authority to invoke them.
+Profile selection is admin-only and preserves separate device/profile sessions.
+The bridge does not rewrite credential profile bindings, reuse a legacy session
+for another agent, or start profiles to make an unavailable choice work.
+
 Selected online providers receive audio (ElevenLabs STT) or reply text (Edge or
 ElevenLabs TTS), or the speech provider selected in Hermes; they have their own
 terms, privacy rules and possible charges. Following Hermes is not offline by default.

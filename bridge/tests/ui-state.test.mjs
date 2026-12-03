@@ -16,22 +16,26 @@ async function harness(settings={}){
   globalThis.document={getElementById:el,createElement:()=>new Element()};
   globalThis.window={addEventListener(){},isSecureContext:false};
   const turn={id:'fixture-turn',status:'completed',transcript:'restored question',reply:'restored answer',timings:{total:1.2},error:''};
-  const device={id:'fixture-device',name:'Saved test',revoked:false,desired_revision:1,settings:{provider:'edge',tts_model:'edge',stt_provider:'faster-whisper',stt_model:'base',voice:'en-US-GuyNeural',speed:1,volume:80,...settings}};
+  const device={id:'fixture-device',name:'Saved test',revoked:false,desired_revision:1,agent_profile:'default',settings:{provider:'edge',tts_model:'edge',stt_provider:'faster-whisper',stt_model:'base',voice:'en-US-GuyNeural',speed:1,volume:80,...settings}};
   const catalog={available:true,profile:'default',active_provider:'gemini',tested:false,message:'Configured, not tested',providers:[{id:'edge',status:'ready',active:false},{id:'gemini',status:'ready',active:true},{id:'my-plugin',status:'unknown',active:false}]};
-  const calls=[];
+  const calls=[],controls={};
   globalThis.fetch=async(path,options)=>{
     calls.push({path,method:options.method||'GET',body:options.body});
-    if(path==='/api/speech')return new Response(JSON.stringify({hermes:catalog,custom_providers:['edge','elevenlabs']}),{status:200});
+    if(path.startsWith('/api/speech?')&&controls.deferSpeech){const pending=controls.deferSpeech;controls.deferSpeech=null;pending.enter();return await pending.response;}
+    if(path.endsWith('/agent')&&controls.deferAgent){const pending=controls.deferAgent;controls.deferAgent=null;return await pending;}
+    if(path==='/api/agents')return new Response(JSON.stringify({default_profile:'default',agents:[{profile:'default',label:'Main',available:true},{profile:'other',label:'Other agent',available:true},{profile:'specialist',label:'Specialist',available:false}]}),{status:200});
+    if(path.endsWith('/agent')){device.agent_profile=JSON.parse(options.body).profile;device.desired_revision++;catalog.profile=device.agent_profile;catalog.active_provider=device.agent_profile==='other'?'xai':'gemini';return new Response(JSON.stringify(device),{status:200});}
+    if(path.startsWith('/api/speech'))return new Response(JSON.stringify({hermes:catalog,custom_providers:['edge','elevenlabs']}),{status:200});
     if(path.endsWith('/settings'))return new Response(JSON.stringify({...device,settings:JSON.parse(options.body)}),{status:200});
     if(path.endsWith('/audio'))return new Response(new Blob(['fixture audio']),{status:200});
-    const body=path==='/api/devices'?[device]:path.endsWith('/turns/fixture-turn')?turn:path==='/api/devices/fixture-device'?{...device,last_turn:turn}:{status:'ready'};
+    const body=path==='/api/devices'?[device]:path.endsWith('/turns/fixture-turn')?turn:path==='/api/devices/fixture-device'?{...device,last_turn:device.agent_profile==='default'?turn:null}:{status:'ready'};
     return new Response(JSON.stringify(body),{status:200});
   };
   await import(new URL(`app.mjs?ui-state-${++sequence}`,staticURL));
   el('admin-token').value='fixture-admin';
   await el('unlock-form').onsubmit({preventDefault(){}});
   await el('devices').children[0].onclick();
-  return {el,calls,catalog};
+  return {el,calls,catalog,controls};
 }
 test('reselecting a device restores its latest result without dispatching work',async()=>{
   const {el,calls}=await harness();
@@ -121,6 +125,56 @@ test('Follow Hermes shows discovered providers and disables ignored custom field
   assert.match(el('provider-catalog').children[2].textContent,/unknown/);
   await el('settings-form').onsubmit({preventDefault(){}});
   assert.equal(JSON.parse(calls.find(c=>c.path.endsWith('/settings')).body).provider,'hermes');
+});
+
+test('agent selector saves a revision-bound target and refreshes inherited speech',async()=>{
+  const {el,calls}=await harness({provider:'hermes'});
+  assert.equal(typeof el('agent-form').onsubmit,'function','agent selector is missing');
+  assert.equal(el('agent-profile').children.find(v=>v.value==='specialist').disabled,true);
+  el('agent-profile').value='other';
+  await el('agent-form').onsubmit({preventDefault(){}});
+  assert.equal(el('agent-profile').value,'other');
+  assert.equal(el('inherited-voice-option').textContent,'Use Hermes Voice Settings (xai)');
+  const write=calls.find(v=>v.path.endsWith('/agent'));
+  assert.deepEqual(JSON.parse(write.body),{profile:'other',expected_revision:1});
+  assert.equal(el('reply').textContent,'No reply yet.');
+});
+
+test('obsolete device restoration cannot restore another agent history after delayed speech discovery',async()=>{
+  const {el,calls,controls}=await harness({provider:'hermes'});
+  const bounded=async(p,label)=>{let timer;try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),2000);})]);}finally{clearTimeout(timer);}};
+  let release,entered;const delayed=new Promise(r=>release=r);const waiting=new Promise(r=>entered=r);
+  controls.deferSpeech={enter:entered,response:delayed};
+  const oldRestore=el('devices').children[0].onclick();await bounded(waiting,'old speech was not intercepted');
+  el('agent-profile').value='other';await bounded(el('agent-form').onsubmit({preventDefault(){}}),'agent switch did not finish');
+  assert.equal(el('reply').textContent,'No reply yet.');
+  const polls=calls.filter(c=>c.path.endsWith('/turns/fixture-turn')).length;
+  release(new Response(JSON.stringify({hermes:{available:true,profile:'default',active_provider:'gemini',providers:[]}}),{status:200}));
+  await bounded(oldRestore,'old restoration did not settle');
+  assert.equal(el('agent-profile').value,'other');
+  assert.equal(el('reply').textContent,'No reply yet.','old agent reply must not cross into new profile');
+  assert.equal(el('player').hidden,true,'old agent audio must remain cleared');
+  assert.equal(calls.filter(c=>c.path.endsWith('/turns/fixture-turn')).length,polls,'obsolete continuation must not obtain a fresh poll epoch');
+});
+
+test('locking while an agent selection is pending cannot reopen the workspace',async()=>{
+  const {el,controls}=await harness({provider:'hermes'});
+  let release;controls.deferAgent=new Promise(resolve=>release=resolve);
+  el('agent-profile').value='other';
+  const pending=el('agent-form').onsubmit({preventDefault(){}});
+  el('lock').onclick();
+  release(new Response('{}',{status:200}));await pending;
+  assert.equal(el('workspace').hidden,true);
+  assert.equal(el('inherited-voice-option').textContent,'Use Hermes Voice Settings (provider unavailable)');
+});
+
+test('inherited voice option uses live discovery rather than a hard-coded provider label',async()=>{
+  const {el,catalog}=await harness({provider:'hermes'});
+  assert.equal(el('inherited-voice-option').textContent,'Use Hermes Voice Settings (gemini)');
+  catalog.active_provider='xai';await el('refresh-speech').onclick();
+  assert.equal(el('inherited-voice-option').textContent,'Use Hermes Voice Settings (xai)');
+  catalog.available=false;await el('refresh-speech').onclick();
+  assert.equal(el('inherited-voice-option').textContent,'Use Hermes Voice Settings (provider unavailable)');
 });
 
 test('speech refresh is read-only and custom choices never change Hermes settings',async()=>{

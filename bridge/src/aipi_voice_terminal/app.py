@@ -54,6 +54,11 @@ class Settings(BaseModel):
 
 DEFAULTS = Settings().model_dump()
 
+class AgentChoice(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    profile: str = Field(pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')
+    expected_revision: int = Field(ge=1,strict=True)
+
 def identifier(value):
     try:
         if str(uuid.UUID(value)) != value: raise ValueError()
@@ -70,6 +75,9 @@ class Store:
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,name TEXT,token_hash TEXT,revoked INTEGER DEFAULT 0,session TEXT,settings TEXT,revision INTEGER);
         CREATE TABLE IF NOT EXISTS turns(device TEXT,id TEXT,digest TEXT,status TEXT,settings TEXT,transcript TEXT DEFAULT '',reply TEXT DEFAULT '',timings TEXT DEFAULT '{}',error TEXT DEFAULT '',run TEXT DEFAULT '',created REAL,PRIMARY KEY(device,id));
+        CREATE TABLE IF NOT EXISTS agent_sessions(device TEXT,profile TEXT,session TEXT,selected INTEGER DEFAULT 0,PRIMARY KEY(device,profile));
+        CREATE UNIQUE INDEX IF NOT EXISTS one_selected_agent ON agent_sessions(device) WHERE selected=1;
+        CREATE TABLE IF NOT EXISTS turn_agents(device TEXT,id TEXT,profile TEXT,PRIMARY KEY(device,id));
         ''')
         self.db.execute("UPDATE turns SET status=CASE WHEN status IN ('dispatch_started','agent_running') THEN 'unknown' ELSE 'failed' END,error='Bridge interrupted; no automatic replay' WHERE status IN ('queued','normalizing','transcribing','dispatch_started','agent_running','synthesizing')")
         self.db.commit()
@@ -77,6 +85,24 @@ class Store:
         row=self.db.execute(sql,args).fetchone(); return dict(row) if row else None
     def execute(self,sql,args=()):
         self.db.execute(sql,args); self.db.commit()
+    def agent_route(self,row,default_profile):
+        route=self.one('SELECT profile,session FROM agent_sessions WHERE device=? AND selected=1',(row['id'],))
+        return (route['profile'],route['session']) if route else (default_profile,row['session'])
+    def bind_legacy(self,default_profile):
+        with self.db:
+            for row in self.db.execute('SELECT id,session FROM devices').fetchall():
+                if not self.one('SELECT profile FROM agent_sessions WHERE device=?',(row['id'],)):
+                    self.db.execute('INSERT INTO agent_sessions VALUES(?,?,?,1)',(row['id'],default_profile,row['session']))
+                original=self.one('SELECT profile FROM agent_sessions WHERE device=? AND session=?',(row['id'],row['session']))
+                if not original:raise ValueError('Original device/profile binding is unavailable; operator reconciliation required')
+                self.db.execute('INSERT OR IGNORE INTO turn_agents SELECT device,id,? FROM turns WHERE device=?',(original['profile'],row['id']))
+    def switch_agent(self,row,profile,default_profile):
+        self.bind_legacy(default_profile)
+        with self.db:
+            self.db.execute('UPDATE agent_sessions SET selected=0 WHERE device=?',(row['id'],))
+            self.db.execute('INSERT INTO agent_sessions(device,profile,session,selected) VALUES(?,?,?,1) ON CONFLICT(device,profile) DO UPDATE SET selected=1',(row['id'],profile,'evo-'+str(uuid.uuid4())))
+            self.db.execute('UPDATE devices SET revision=revision+1 WHERE id=?',(row['id'],))
+        return self.agent_route(row,default_profile)[1]
     def update(self,device,rid,**fields):
         allowed={'status','transcript','reply','timings','error','run'}
         assert set(fields)<=allowed
@@ -103,19 +129,19 @@ class AgentFailure(Exception):
 
 class Agent:
     def __init__(self,url,key,transport=None):
-        self.url=loopback_origin(url); self.key=key; self.transport=transport
+        self.url=loopback_origin(url); self.key=key; self.transport=transport; self.prefix=''
     async def reply(self,text,session,rid,on_run):
         if not self.key: raise AgentFailure('failed','HERMES_API_KEY unavailable; agent not dispatched')
         async with httpx.AsyncClient(base_url=self.url,headers={'Authorization':'Bearer '+self.key},timeout=15,follow_redirects=False,trust_env=False,transport=self.transport) as client:
             try:
-                response=await client.post('/v1/runs',headers={'Idempotency-Key':'evo-'+session+'-'+rid},json={'input':text,'session_id':session})
+                response = await client.post(self.prefix+'/v1/runs',headers={'Idempotency-Key':'evo-'+session+'-'+rid},json={'input':text,'session_id':session})
                 if response.status_code not in (200,202): raise AgentFailure('unknown','Agent dispatch refused or unverified; use desktop to inspect')
                 run=response.json()['run_id']
                 if not isinstance(run,str) or not run.startswith('run_') or len(run)>160 or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for c in run): raise ValueError()
                 on_run(run)
                 deadline=time.monotonic()+180
                 while time.monotonic()<deadline:
-                    result=await client.get('/v1/runs/'+run)
+                    result=await client.get(self.prefix+'/v1/runs/'+run)
                     result.raise_for_status(); body=result.json()
                     if not isinstance(body,dict): raise ValueError('Agent response must be a JSON object')
                     if body.get('run_id')!=run: raise ValueError('Run identity mismatch')
@@ -148,7 +174,10 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
                       hermes_speech_token=secret('HERMES_SPEECH_TOKEN',os.environ) if hermes_speech_token is None else hermes_speech_token,
                       hermes_speech_session_file=os.environ.get('HERMES_SPEECH_SESSION_FILE') if hermes_speech_session_file is None else hermes_speech_session_file)
     agent=Agent(runtime.hermes_origin,secret('HERMES_API_KEY',os.environ) if hermes_key is None else hermes_key,agent_transport)
+    from .agents import AgentDirectory
+    directory=AgentDirectory(runtime,agent,speech,agent_transport)
     store=Store(data_dir or runtime.data_dir)
+    store.bind_legacy(runtime.hermes_profile)
     tasks=set(); worker_lock=asyncio.Lock()
     @asynccontextmanager
     async def lifespan(app):
@@ -172,7 +201,7 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
             raise HTTPException(401,'Device authentication required')
         return row
     def public_device(row):
-        return {'id':row['id'],'name':row['name'],'kind':'software-test','hardware':'absent','revoked':bool(row['revoked']),'desired_revision':row['revision'],'applied_revision':None,'settings_state':'pending','settings':json.loads(row['settings']),'session_state':'dedicated API session; continuity checked on completed turns'}
+        return {'id':row['id'],'name':row['name'],'kind':'software-test','hardware':'absent','revoked':bool(row['revoked']),'desired_revision':row['revision'],'applied_revision':None,'settings_state':'pending','settings':json.loads(row['settings']),'agent_profile':store.agent_route(row,runtime.hermes_profile)[0],'session_state':'dedicated device/profile API session; continuity checked on completed turns'}
     @app.middleware('http')
     async def security(request,call_next):
         host=request.headers.get('host','').split(':')[0]
@@ -191,15 +220,39 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
         require_admin(request)
         return [public_device(dict(r)) for r in store.db.execute('SELECT * FROM devices ORDER BY rowid')]
     @app.get('/api/speech')
-    async def speech_metadata(request:Request):
+    async def speech_metadata(request:Request,device_id:str|None=None):
         require_admin(request)
-        return await speech.metadata()
+        profile=store.agent_route(device(request,device_id),runtime.hermes_profile)[0] if device_id else runtime.hermes_profile
+        try:return await directory.resolve(profile)[1].metadata()
+        except SpeechFailure:raise HTTPException(503,'Selected agent speech connection unavailable') from None
+    @app.get('/api/agents')
+    async def agent_metadata(request:Request):
+        require_admin(request)
+        return await directory.catalog()
+    @app.put('/api/devices/{did}/agent')
+    async def select_agent(did:str,request:Request,body:AgentChoice):
+        require_admin(request)
+        row=device(request,did)
+        def guard(current):
+            if current['revision']!=body.expected_revision:raise HTTPException(409,'Device revision changed; reload before choosing an agent')
+            if store.one('SELECT id FROM turns WHERE device=? AND status IN ('+','.join('?' for _ in ACTIVE)+')',(did,*ACTIVE)):raise HTTPException(409,'Device has an active or unresolved turn')
+        guard(row)
+        if body.profile!=runtime.hermes_profile and body.profile not in runtime.agents:raise HTTPException(422,'Agent is not enabled by the bridge operator')
+        try:
+            _,target_speech=await directory.require(body.profile)
+            prepare=getattr(target_speech,'prepare',None)
+            if prepare is not None:await prepare(json.loads(row['settings']))
+        except SpeechFailure:raise HTTPException(503,'Agent or inherited speech is unavailable through this bridge connection; no selection changed') from None
+        row=device(request,did);guard(row)
+        if store.agent_route(row,runtime.hermes_profile)[0]!=body.profile:store.switch_agent(row,body.profile,runtime.hermes_profile)
+        return public_device(store.one('SELECT * FROM devices WHERE id=?',(did,)))
     @app.post('/api/devices',status_code=201)
     async def create(request:Request,body:DeviceInput):
         require_admin(request)
         if store.db.execute('SELECT count(*) FROM devices').fetchone()[0]>=20: raise HTTPException(409,'Device limit reached (20)')
         did=str(uuid.uuid4()); secret=secrets.token_urlsafe(32)
         store.execute('INSERT INTO devices(id,name,token_hash,session,settings,revision) VALUES(?,?,?,?,?,1)',(did,body.name,hashlib.sha256(secret.encode()).hexdigest(),'evo-'+str(uuid.uuid4()),json.dumps(DEFAULTS)))
+        store.bind_legacy(runtime.hermes_profile)
         return {**public_device(store.one('SELECT * FROM devices WHERE id=?',(did,))),'token':secret}
     @app.delete('/api/devices/{did}',status_code=204)
     async def revoke(did:str,request:Request):
@@ -208,7 +261,8 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
     @app.get('/api/devices/{did}')
     async def get_device(did:str,request:Request):
         row=device(request,did)
-        latest=store.one('SELECT id FROM turns WHERE device=? ORDER BY created DESC,rowid DESC LIMIT 1',(did,))
+        profile=store.agent_route(row,runtime.hermes_profile)[0]
+        latest=store.one('SELECT t.id FROM turns t LEFT JOIN turn_agents a ON a.device=t.device AND a.id=t.id WHERE t.device=? AND COALESCE(a.profile,?)=? ORDER BY t.created DESC,t.rowid DESC LIMIT 1',(did,runtime.hermes_profile,profile))
         return {**public_device(row),'last_turn':store.public_turn(did,latest['id']) if latest else None}
     @app.put('/api/devices/{did}/settings')
     async def settings(did:str,request:Request,body:Settings):
@@ -221,7 +275,9 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
         timings={}; started=time.monotonic(); dispatched=False
         try:
             async with worker_lock:
-                prepare = getattr(speech, 'prepare', None)
+                profile=row['agent_profile']
+                target_agent,target_speech=directory.resolve(profile) if profile==runtime.hermes_profile else await directory.require(profile)
+                prepare = getattr(target_speech, 'prepare', None)
                 if prepare is not None:
                     await prepare(json.loads(row['settings']))
                 for stage in ('normalize','stt','agent','tts'):
@@ -231,16 +287,16 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
                     if stage=='normalize':
                         store.update(did,rid,status='normalizing'); await normalize(source,folder/'input.wav')
                     elif stage=='stt':
-                        store.update(did,rid,status='transcribing'); text=await speech.transcribe(folder/'input.wav',json.loads(row['settings']))
+                        store.update(did,rid,status='transcribing'); text=await target_speech.transcribe(folder/'input.wav',json.loads(row['settings']))
                         if not isinstance(text,str) or not text.strip() or len(text)>8000: raise ValueError('No usable transcript (limit 8000 characters)')
                         store.update(did,rid,transcript=text)
                     elif stage=='agent':
-                        if not agent.key: raise ValueError('HERMES_API_KEY unavailable; not dispatched')
+                        if not target_agent.key: raise ValueError('HERMES_API_KEY unavailable; not dispatched')
                         store.update(did,rid,status='dispatch_started'); dispatched=True
-                        reply=await agent.reply(text,row['session'],rid,lambda run:store.update(did,rid,status='agent_running',run=run))
+                        reply=await target_agent.reply(text,row['route_session'],rid,lambda run:store.update(did,rid,status='agent_running',run=run))
                         store.update(did,rid,reply=reply)
                     else:
-                        store.update(did,rid,status='synthesizing'); await speech.synthesize(reply,folder/'reply.mp3',json.loads(row['settings']))
+                        store.update(did,rid,status='synthesizing'); await target_speech.synthesize(reply,folder/'reply.mp3',json.loads(row['settings']))
                     timings[stage]=round(time.monotonic()-tick,4); store.update(did,rid,timings=json.dumps(timings))
                 store.update(did,rid,status='completed')
         except AgentFailure as exc: store.update(did,rid,status=exc.state,error=str(exc))
@@ -278,7 +334,11 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
         if store.db.execute('SELECT count(*) FROM turns').fetchone()[0]>=200: raise HTTPException(409,'Retention limit reached (200 turns); stop bridge and archive/delete private runtime')
         folder=store.root/did/rid; folder.mkdir(parents=True,mode=0o700)
         source=folder/('upload.wav' if media=='audio/wav' else 'upload.webm'); source.write_bytes(data)
-        store.execute('INSERT INTO turns(device,id,digest,status,settings,created) VALUES(?,?,?,?,?,?)',(did,rid,digest,'queued',row['settings'],time.time()))
+        profile,session=store.agent_route(row,runtime.hermes_profile)
+        row={**row,'agent_profile':profile,'route_session':session}
+        with store.db:
+            store.db.execute('INSERT INTO turns(device,id,digest,status,settings,created) VALUES(?,?,?,?,?,?)',(did,rid,digest,'queued',row['settings'],time.time()))
+            store.db.execute('INSERT INTO turn_agents(device,id,profile) VALUES(?,?,?)',(did,rid,profile))
         task=asyncio.create_task(pipeline(did,rid,source,folder,row)); tasks.add(task); task.add_done_callback(tasks.discard)
         return store.public_turn(did,rid)
     @app.get('/api/devices/{did}/turns/{rid}')

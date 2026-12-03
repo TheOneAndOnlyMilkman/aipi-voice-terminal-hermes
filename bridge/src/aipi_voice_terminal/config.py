@@ -35,6 +35,7 @@ class RuntimeConfig:
     host: str = '127.0.0.1'
     port: int = 8787
     elevenlabs_voices: tuple[str, ...] = ()
+    agents: dict = field(default_factory=dict)
 
     def __post_init__(self):
         for name in ('data_dir', 'cache_dir', 'model_dir'):
@@ -52,6 +53,18 @@ class RuntimeConfig:
         if not isinstance(self.elevenlabs_voices, (tuple, list)) or any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', v) for v in self.elevenlabs_voices):
             raise ValueError('ElevenLabs voice IDs must be a list of provider IDs')
         object.__setattr__(self, 'elevenlabs_voices', tuple(self.elevenlabs_voices))
+        if not isinstance(self.agents, dict) or len(self.agents)>20:
+            raise ValueError('Configure at most 20 explicit agent connections')
+        allowed={'api_key_file','speech_token_file','speech_session_file','hermes_origin','hermes_speech_origin'}
+        for name, target in self.agents.items():
+            if not isinstance(name,str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',name) or name==self.hermes_profile or not isinstance(target,dict) or set(target)-allowed:
+                raise ValueError('Agent connections require unique canonical profile names and documented fields')
+            for key,value in target.items():
+                if not isinstance(value,str) or not value or len(value)>4096 or any(c in value for c in ('\r','\n','\0')):
+                    raise ValueError('Agent connection values must be bounded strings')
+                if key.endswith('origin'):loopback_origin(value)
+            if target.get('speech_token_file') and target.get('speech_session_file'):
+                raise ValueError('Choose one speech credential source per agent')
 
     @property
     def models(self):
