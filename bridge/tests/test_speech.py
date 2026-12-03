@@ -121,7 +121,7 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(SpeechFailure,'local') as stt:
                 await speech.transcribe(self.audio,Settings().model_dump())
             with self.assertRaisesRegex(SpeechFailure,'edge') as tts:
-                await speech.synthesize('text',self.root/'reply.mp3',Settings().model_dump())
+                await speech.synthesize('text',self.root/'reply.mp3',Settings(provider='edge').model_dump())
         self.assertNotIn('fixture-secret',str(stt.exception)+str(tts.exception))
 
     async def test_edge_adapter_receives_saved_voice_and_speed(self):
@@ -132,7 +132,7 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
                 yield {'type':'audio','data':b'fixture edge audio'}
         speech=Speech(self.runtime,'')
         with patch('aipi_voice_terminal.speech.importlib.import_module',return_value=types.SimpleNamespace(Communicate=Communicate)):
-            await speech.synthesize('answer',self.root/'reply.mp3',Settings(voice='en-US-JennyNeural',speed=1.25).model_dump())
+            await speech.synthesize('answer',self.root/'reply.mp3',Settings(provider='edge',voice='en-US-JennyNeural',speed=1.25).model_dump())
         self.assertEqual(calls[0][:2],('answer','en-US-JennyNeural'))
         self.assertEqual(calls[0][2]['rate'],'+25%')
         self.assertEqual(self.root.joinpath('reply.mp3').read_bytes(),b'fixture edge audio')

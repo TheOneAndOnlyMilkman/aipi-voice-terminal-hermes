@@ -6,7 +6,7 @@ The bridge does not constrain Hermes tool authority: use an appropriately scoped
 Hermes agent and inspect pending approval/clarification in your normal interface.
 It never auto-approves actions, resolves controls or confirms cancellation.
 
-Keep AIPI_ADMIN_TOKEN, HERMES_API_KEY and ELEVENLABS_API_KEY server-side, injected
+Keep AIPI_ADMIN_TOKEN, HERMES_API_KEY, HERMES_SPEECH_TOKEN and ELEVENLABS_API_KEY server-side, injected
 by environment or private *_FILE files. Do not reuse the admin token as a device
 credential. Do not send master keys to devices, URLs, screenshots, issues, source,
 logs or test fixtures. TOML settings are non-secret. Web credential management is
@@ -14,9 +14,20 @@ not implemented. Restrict runtime, cache, credential and backup directories to t
 operator. The browser retains its entered admin token only in memory until lock/
 reload; locking is not cancellation of an already submitted turn.
 
+Follow Hermes uses a separately authorized dashboard/audio bearer, not assumed
+equivalent to the Runs key. That bearer may have broad dashboard permissions;
+keep it on the server. Optional HERMES_SPEECH_SESSION_FILE contains access and
+refresh credentials, must be a private writable regular file, and is owned by
+one bridge process. It is bound to the configured loopback origin/profile.
+Renewal updates it atomically; interrupted or unverified renewal is blocked
+until a fresh authorized sign-in, not retried. No dashboard password is stored.
+Metadata is explicitly allowlisted; the bridge does not call the credential-
+bearing client-direct voice-config endpoint or return full Hermes config.
+
 Transcripts, replies and output audio persist locally until operator cleanup.
 Selected online providers receive audio (ElevenLabs STT) or reply text (Edge or
-ElevenLabs TTS); they have their own terms, privacy rules and possible charges.
+ElevenLabs TTS), or the speech provider selected in Hermes; they have their own
+terms, privacy rules and possible charges. Following Hermes is not offline by default.
 A local faster-whisper/Edge pipeline is NOT fully offline. No generation is
 silently retried or switched to another provider after failure. Unknown execution
 can continue upstream; preserve the request ID and inspect it before new work.

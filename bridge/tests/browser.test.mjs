@@ -24,6 +24,9 @@ test('locked workspace explains the operator-provided admin token without exposi
   assert.match(access,/value inside that file, not its filename/);
   assert.match(access,/no default token or universal token-file location/);
   assert.match(access,/ask the person who installed/);
+  assert.match(access,/Where do I find my admin token for the AIPI Voice Terminal/);
+  assert.match(access,/without displaying it in chat/);
+  assert.match(access,/access to the server/);
   assert.match(access,/not your Hermes or speech-provider API key/);
   assert.match(access,/id="token-storage"[^>]*>[\s\S]*?reload/);
   assert.match(access,/README\.md#credentials-and-serving/);

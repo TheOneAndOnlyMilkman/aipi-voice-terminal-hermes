@@ -17,7 +17,7 @@ from .config import Credentials, RuntimeConfig, load_toml
 def parser():
     result = argparse.ArgumentParser(prog='aipi-voice-terminal')
     result.add_argument('--config', help='Optional project TOML (non-secrets only)')
-    for name in ('data-dir', 'cache-dir', 'model-dir', 'hermes-origin', 'host'):
+    for name in ('data-dir', 'cache-dir', 'model-dir', 'hermes-origin', 'hermes-speech-origin', 'hermes-profile', 'host'):
         result.add_argument('--'+name)
     result.add_argument('--port', type=int)
     result.add_argument('--elevenlabs-voice', action='append', dest='elevenlabs_voices')
@@ -88,7 +88,8 @@ def main(argv=None):
             return 0
         credentials = Credentials.from_env()
         os.umask(0o077)
-        app = create_app(admin_token=credentials.admin_token, hermes_key=credentials.hermes_key, elevenlabs_key=credentials.elevenlabs_key, runtime=runtime)
+        app = create_app(admin_token=credentials.admin_token, hermes_key=credentials.hermes_key, elevenlabs_key=credentials.elevenlabs_key,
+                         hermes_speech_token=credentials.hermes_speech_token, hermes_speech_session_file=credentials.hermes_speech_session_file, runtime=runtime)
         uvicorn.run(app, host=runtime.host, port=runtime.port, workers=1, access_log=False)
         return 0
     except ValueError as exc:

@@ -30,6 +30,8 @@ class RuntimeConfig:
     cache_dir: Path = field(default_factory=lambda: Path.home()/'.cache/aipi-voice-terminal')
     model_dir: Path | None = None
     hermes_origin: str = 'http://127.0.0.1:8642'
+    hermes_speech_origin: str = 'http://127.0.0.1:9119'
+    hermes_profile: str = 'default'
     host: str = '127.0.0.1'
     port: int = 8787
     elevenlabs_voices: tuple[str, ...] = ()
@@ -40,6 +42,9 @@ class RuntimeConfig:
             if value is not None:
                 object.__setattr__(self, name, Path(value).expanduser().absolute())
         object.__setattr__(self, 'hermes_origin', loopback_origin(self.hermes_origin))
+        object.__setattr__(self, 'hermes_speech_origin', loopback_origin(self.hermes_speech_origin))
+        if not isinstance(self.hermes_profile, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', self.hermes_profile):
+            raise ValueError('Hermes profile must be a bounded profile name')
         if self.host not in ('127.0.0.1', '::1'):
             raise ValueError('Bridge must bind a loopback address')
         if type(self.port) is not int or not 1 <= self.port <= 65535:
@@ -91,8 +96,17 @@ class Credentials:
     admin_token: str = ''
     hermes_key: str = ''
     elevenlabs_key: str = ''
+    hermes_speech_token: str = ''
+    hermes_speech_session_file: str = ''
 
     @classmethod
     def from_env(cls, environ=None):
         env = os.environ if environ is None else environ
-        return cls(*(secret(name, env) for name in ('AIPI_ADMIN_TOKEN', 'HERMES_API_KEY', 'ELEVENLABS_API_KEY')))
+        session_file = env.get('HERMES_SPEECH_SESSION_FILE', '')
+        if not isinstance(session_file, str) or len(session_file) > 4096 or any(c in session_file for c in ('\r', '\n', '\0')):
+            raise ValueError('HERMES_SPEECH_SESSION_FILE must name a bounded private file')
+        values = [secret(name, env) for name in ('AIPI_ADMIN_TOKEN', 'HERMES_API_KEY', 'ELEVENLABS_API_KEY', 'HERMES_SPEECH_TOKEN')]
+        if values[-1] and session_file:
+            raise ValueError('Choose HERMES_SPEECH_TOKEN or HERMES_SPEECH_SESSION_FILE, not both')
+        return cls(admin_token=values[0], hermes_key=values[1], elevenlabs_key=values[2],
+                   hermes_speech_token=values[3], hermes_speech_session_file=session_file)

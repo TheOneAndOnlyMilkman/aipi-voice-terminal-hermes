@@ -1,31 +1,52 @@
 # AIPI Voice Terminal for Hermes
 
-A community voice accessory built on the Muse/AIPI lineage. This milestone is a
-portable, loopback-only **server software preview**, not working custom firmware
-or a hardware-supported release. Your own Hermes instance supplies its agent
-identity, memory, model and tools. The bridge uses only the authenticated Hermes
-Runs API; it has no direct OpenAI/Claude connector and no Hermes MCP connector.
+The goal of this project is to let you use an **AIPI Lite EVO** or **original
+AIPI Lite** with your own Hermes installation, without relying on AIPI.com or
+Muse's hosted conversation services. Your Hermes agent provides the conversation,
+memory and tools. You choose which model and speech services it uses.
+
+**This is a working server and browser preview, not ready-to-flash device
+firmware.** AIPI Lite EVO is the primary hardware target; the original AIPI Lite
+is an intended related target. Neither has been physically verified with custom
+Hermes firmware. The inherited firmware still contains its original vendor
+connections. Do not flash it on the strength of this preview.
 
 ## Start here
 
-- [Bridge quickstart](bridge/README.md): Python 3.11+, ordinary venv/pip install,
-  explicit model setup, independent STT/TTS selection and read-only doctor.
+- [Bridge quickstart](bridge/README.md): installation, connecting your Hermes
+  instance, voice settings and a browser voice test.
 - [Architecture and safety contract](docs/BRIDGE_ARCHITECTURE.md)
 - [Status and roadmap](docs/STATUS.md)
 - [Security and private data](SECURITY.md)
 - [Third-party/new-file notices](docs/THIRD_PARTY.md)
 
-The preview includes an operational browser workspace with software test devices,
-record/upload, saved voice settings, transcripts, replies and authenticated audio.
-Default speech is local faster-whisper `base` plus online Edge TTS. ElevenLabs
-STT and TTS can be selected independently with server-injected credentials.
-No provider is silently substituted and paid/ambiguous requests are not retried.
+The browser workspace lets you create a software test device, record a question,
+and hear your Hermes agent's reply. It also shows saved settings and transcripts.
+It does not set up the physical device's Wi-Fi or install firmware.
 
-No device is connected or physically verified by this milestone. EVO is the
-intended future hardware target, not a tested board profile. Existing firmware is
-preserved for ancestry; this README is not permission or instructions to flash it.
-Hardware acceptance, full inherited firmware/assets audit, backup/identity
-preservation and recovery/rollback verification remain pending.
+New software devices default to **Follow Hermes voice settings**. Once the
+installer connects the bridge to Hermes's authenticated speech service, replies
+use that Hermes profile's current provider, model, voice and speed. For example,
+if you use Gemini for TTS in Hermes, the bridge asks Hermes to generate the
+reply audio rather than requiring a second Gemini API key.
+
+The page retrieves Hermes's provider list and reports its setup status. Change
+the inherited provider in Hermes's own voice settings. The existing Hermes speech
+API does not accept a different provider for each request, so the list is not a
+second provider switch that secretly changes your Desktop settings. For a
+separate device voice, the bridge still offers its own Edge and ElevenLabs
+adapters. Existing saved device choices are preserved when you upgrade.
+
+Speech input remains a separate choice: local faster-whisper or ElevenLabs.
+Online speech providers receive your audio or reply text and may charge for use;
+this project does not make every part of your Hermes installation offline.
+Conversation runs still use the Hermes Runs API, not a direct model connector
+or Hermes MCP. The bridge never silently switches providers or retries paid or
+ambiguous speech requests.
+
+Hardware testing, a full inherited firmware/assets audit, factory backups and
+recovery/rollback checks remain future release work. This is an unofficial
+community fork built on the open-source Muse/AIPI code.
 
 ## Ancestry and license
 

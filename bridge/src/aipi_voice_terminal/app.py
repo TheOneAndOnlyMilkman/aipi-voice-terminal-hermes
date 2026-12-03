@@ -30,9 +30,9 @@ class DeviceInput(BaseModel):
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    provider: Literal['edge','elevenlabs'] = 'edge'
-    voice: str = 'en-US-GuyNeural'
-    tts_model: str = 'edge'
+    provider: Literal['hermes','edge','elevenlabs'] = 'hermes'
+    voice: str = Field(default='en-US-GuyNeural',max_length=80)
+    tts_model: str = Field(default='edge',max_length=80)
     stt_provider: Literal['faster-whisper','elevenlabs'] = 'faster-whisper'
     stt_model: str = 'base'
     speed: float = Field(default=1.0,ge=0.75,le=1.5)
@@ -46,7 +46,7 @@ class Settings(BaseModel):
         if self.provider=='edge':
             if self.voice not in ('en-US-GuyNeural','en-US-JennyNeural') or self.tts_model!='edge':
                 raise ValueError('Edge requires an installed supported voice and edge model selector')
-        elif self.tts_model not in ('eleven_multilingual_v2','eleven_flash_v2_5','eleven_turbo_v2_5') or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',self.voice):
+        elif self.provider=='elevenlabs' and (self.tts_model not in ('eleven_multilingual_v2','eleven_flash_v2_5','eleven_turbo_v2_5') or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',self.voice)):
             raise ValueError('Select a supported ElevenLabs model and configured voice ID')
         if self.provider=='elevenlabs' and self.speed>1.2:
             raise ValueError('ElevenLabs speech speed must be between 0.75 and 1.2')
@@ -138,13 +138,15 @@ class Agent:
                 # Callback/storage and unexpected client failures after dispatch are also ambiguous.
                 raise AgentFailure('unknown','Agent transport/response unverified; execution may have occurred. No retry sent.') from None
 
-def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_transport=None,runtime=None,elevenlabs_key=None):
+def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_transport=None,runtime=None,elevenlabs_key=None,hermes_speech_token=None,hermes_speech_session_file=None):
     runtime=runtime or RuntimeConfig()
     token=secret('AIPI_ADMIN_TOKEN',os.environ) if admin_token is None else admin_token
     if not token: raise ValueError('AIPI_ADMIN_TOKEN is required')
     if speech is None:
         from .speech import Speech
-        speech=Speech(runtime,secret('ELEVENLABS_API_KEY',os.environ) if elevenlabs_key is None else elevenlabs_key)
+        speech=Speech(runtime,secret('ELEVENLABS_API_KEY',os.environ) if elevenlabs_key is None else elevenlabs_key,
+                      hermes_speech_token=secret('HERMES_SPEECH_TOKEN',os.environ) if hermes_speech_token is None else hermes_speech_token,
+                      hermes_speech_session_file=os.environ.get('HERMES_SPEECH_SESSION_FILE') if hermes_speech_session_file is None else hermes_speech_session_file)
     agent=Agent(runtime.hermes_origin,secret('HERMES_API_KEY',os.environ) if hermes_key is None else hermes_key,agent_transport)
     store=Store(data_dir or runtime.data_dir)
     tasks=set(); worker_lock=asyncio.Lock()
@@ -188,6 +190,10 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
     async def devices(request:Request):
         require_admin(request)
         return [public_device(dict(r)) for r in store.db.execute('SELECT * FROM devices ORDER BY rowid')]
+    @app.get('/api/speech')
+    async def speech_metadata(request:Request):
+        require_admin(request)
+        return await speech.metadata()
     @app.post('/api/devices',status_code=201)
     async def create(request:Request,body:DeviceInput):
         require_admin(request)
@@ -215,6 +221,9 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
         timings={}; started=time.monotonic(); dispatched=False
         try:
             async with worker_lock:
+                prepare = getattr(speech, 'prepare', None)
+                if prepare is not None:
+                    await prepare(json.loads(row['settings']))
                 for stage in ('normalize','stt','agent','tts'):
                     current=store.one('SELECT revoked FROM devices WHERE id=?',(did,))
                     if current['revoked']: raise ValueError('Device revoked; no further stages started')

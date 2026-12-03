@@ -30,6 +30,7 @@
   <p id="token-storage" class="small muted">Kept only in this page's memory. Paste it again after a reload or when you lock the workspace; saved device settings remain on the server.</p>
   <details id="token-help" class="small">
     <summary>Where do I find my admin token?</summary>
+    <p>You can ask your Hermes agent: "Where do I find my admin token for the AIPI Voice Terminal? Please help me copy it securely without displaying it in chat." Your agent needs access to the server or installation notes to help; otherwise, ask the installer.</p>
     <ul>
       <li><strong>Environment variable:</strong> use the value supplied as <code>AIPI_ADMIN_TOKEN</code> when the bridge was started.</li>
       <li><strong>Private file:</strong> if the installer configured <code>AIPI_ADMIN_TOKEN_FILE</code>, use the value inside that file, not its filename.</li>
@@ -45,14 +46,18 @@
   <form id="settings-form">
   <div class="fields"><div><label for="stt-provider">STT provider</label><select id="stt-provider"><option value="faster-whisper">faster-whisper · local installed model</option><option value="elevenlabs">ElevenLabs · online / chargeable</option></select></div>
   <div><label for="stt-model">STT model</label><select id="stt-model"><option>tiny</option><option selected>base</option><option>small</option><option>medium</option><option>large-v3</option><option>scribe_v1</option><option>scribe_v2</option></select></div>
-  <div><label for="provider">TTS provider</label><select id="provider"><option value="edge">Edge · online</option><option value="elevenlabs">ElevenLabs · online / chargeable</option></select></div>
-  <div><label for="tts-model">TTS model</label><select id="tts-model"><option>edge</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select></div>
-  <div><label for="voice">Voice (Edge name or operator-configured ElevenLabs ID)</label><input id="voice" list="edge-voices" value="en-US-GuyNeural" required maxlength="80"><datalist id="edge-voices"><option value="en-US-GuyNeural"><option value="en-US-JennyNeural"></datalist></div>
-  <div><label for="speed">Speech speed (ElevenLabs maximum 1.2)</label><input id="speed" type="number" min="0.75" max="1.5" step="0.05" value="1" required></div>
+  <div><label for="provider">Reply voice</label><select id="provider" aria-describedby="speech-mode-help"><option value="hermes">Follow Hermes voice settings · recommended</option><option value="edge">Custom for this device · Edge</option><option value="elevenlabs">Custom for this device · ElevenLabs / chargeable</option></select></div>
+  <div id="tts-model-field"><label for="tts-model">Custom TTS model</label><select id="tts-model"><option>edge</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select></div>
+  <div id="voice-field"><label for="voice">Custom voice (Edge name or configured ElevenLabs ID)</label><input id="voice" list="edge-voices" value="en-US-GuyNeural" required maxlength="80"><datalist id="edge-voices"><option value="en-US-GuyNeural"><option value="en-US-JennyNeural"></datalist></div>
+  <div id="speed-field"><label for="speed">Custom speed (ElevenLabs maximum 1.2)</label><input id="speed" type="number" min="0.75" max="1.5" step="0.05" value="1" required></div>
   <div><label for="volume">Playback volume <output id="volume-value">80%</output></label><input id="volume" type="range" min="0" max="100" value="80"></div></div>
   <div class="settings-foot"><button type="submit" id="save">Save voice settings</button><p class="small muted" id="settings-status">Hardware acknowledgement pending. Software turns use the saved revision.</p></div>
   <p class="small muted">Credentials come from server environment or private files. Web credential management is future work; selection does not check account availability or authorize purchases.</p>
   </form>
+  <p id="speech-mode-help" class="small muted">Follow Hermes uses the connected profile's provider, voice, model and speed for each reply, including later changes. Choose that provider in Hermes, not here. Custom settings affect only this device; volume stays device-specific in either mode.</p>
+  <p id="speech-status" class="small muted" role="status" aria-live="polite">Speech connection not checked.</p>
+  <button id="refresh-speech" type="button" disabled>Refresh Hermes speech connection</button>
+  <details class="small"><summary>Providers reported by Hermes</summary><p class="muted">This list comes from your Hermes installation. "Setup ready" is not a successful speech test or a guarantee of credits. Other statuses show missing setup or unknown readiness. To change the inherited provider, use Hermes Settings → Voice → Text to speech.</p><ul id="provider-catalog"></ul></details>
 </section>
 <section class="panel test-panel" aria-labelledby="test-title">
   <div class="section-head"><h2 id="test-title">Voice test</h2><span class="mono muted">STT → Hermes → TTS</span></div>

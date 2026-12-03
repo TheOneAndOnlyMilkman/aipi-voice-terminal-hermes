@@ -41,6 +41,11 @@ cached. An inference timeout does not kill the native thread: later local STT
 is refused while it remains busy. Wait for completion or stop the process; a
 stuck native call may delay graceful shutdown. This is not a resource sandbox.
 
+New devices now start with **Follow Hermes voice settings**, not the bridge's
+Edge voice. Complete the speech connection below before sending a recording, or
+explicitly choose a custom Edge/ElevenLabs voice in the workspace. Upgrades do
+not rewrite existing device settings, credentials, conversations or history.
+
 ## Hermes capability contract
 
 Run your own Hermes instance separately with a working configured model/provider
@@ -81,6 +86,8 @@ export AIPI_ADMIN_TOKEN_FILE=./private-secrets/admin-token
 export HERMES_API_KEY_FILE=./private-secrets/hermes-key
 # Only needed for ElevenLabs:
 export ELEVENLABS_API_KEY_FILE=./private-secrets/elevenlabs-key
+# For Follow Hermes using a static authorized bearer (see renewable sessions below):
+export HERMES_SPEECH_TOKEN_FILE=./private-secrets/hermes-speech-token
 
 aipi-voice-terminal --data-dir ./private-data --cache-dir ./private-cache serve
 ```
@@ -90,9 +97,15 @@ secret-file permissions to the bridge operator (for example mode 600). Never
 commit private-secrets, private-data, private-cache, audio or tokens. If not using
 ElevenLabs, leave both its variable and file variable unset. No web credential
 management is provided; that is later work. ffmpeg receives only an allowlisted
-non-secret environment. Speech uses project-owned direct library/HTTP adapters,
-not Hermes subprocesses. Hermes and provider keys are not put in device settings,
+non-secret environment. Speech uses direct library/HTTP adapters or the
+authenticated Hermes speech relay, not Hermes subprocesses. Hermes and provider keys are not put in device settings,
 turns, audio URLs or API responses.
+
+If you need help finding the workspace admin token, ask your Hermes agent:
+"Where do I find my admin token for the AIPI Voice Terminal? Please help me copy
+it securely without displaying it in chat." The agent needs access to the
+installation's server or notes; otherwise, ask the installer. There is no
+default admin token or universal token-file path.
 
 Open `http://127.0.0.1:8787` locally, enter the admin token, create a software test
 device, save settings, and send a short WAV/WebM recording. Keep the server bound
@@ -107,6 +120,8 @@ Optional project TOML (non-secrets only; flags override TOML):
 data_dir = "./private-data"
 cache_dir = "./private-cache"
 hermes_origin = "http://127.0.0.1:8642"
+hermes_speech_origin = "http://127.0.0.1:9119"
+hermes_profile = "default" # Speech profile; match the profile served by your Runs API.
 host = "127.0.0.1"
 port = 8787
 elevenlabs_voices = [] # Add only your available provider voice IDs; not API keys.
@@ -120,7 +135,94 @@ aipi-voice-terminal --config bridge.local.toml serve
 Relative TOML paths resolve from the command's working directory, not the TOML
 file. No config is auto-discovered. No secret fields are permitted in TOML.
 
-## Independent speech settings
+## Follow Hermes voice settings
+
+This mode asks Hermes to generate reply audio using its current TTS settings.
+It follows later changes to the provider, model, voice and speed. The bridge
+does not copy provider keys, import Hermes's Python internals, or edit its
+configuration. Playback volume remains a per-device setting. Transcription is
+still selected separately below; this update inherits TTS, not STT.
+
+The installer must configure two separate connections:
+
+- `hermes_origin` / `HERMES_API_KEY`: the conversation Runs API.
+- `hermes_speech_origin` / `HERMES_SPEECH_TOKEN` (or `_FILE`): the Hermes
+  dashboard/audio HTTP service and an authorized bearer credential for it.
+  The defaults are only loopback port conventions, not automatic discovery.
+  The Runs API key is **not assumed to authenticate speech**. A plain loopback
+  dashboard may use its session token; an auth-gated deployment needs a valid
+  session bearer from its supported sign-in flow. Some auth setups cannot
+  supply a suitable bearer; those need an operator-approved integration rather
+  than disabling authentication. Keep this credential on the server. It may
+  have broad dashboard permissions and must never go into the AIPI page.
+
+Set `hermes_profile` to the intended speech profile, and point the Runs API at
+the same intended agent. This setting does not reroute conversation runs. Global
+CLI equivalents are `--hermes-speech-origin` and `--hermes-profile`.
+
+Required HTTP capabilities, checked without generating speech:
+
+- `GET /api/config/schema?profile=...` supplies
+  `fields["tts.provider"].options` for the provider list.
+- `GET /api/tools/toolsets/tts/config?profile=...` supplies provider IDs,
+  the current selection and setup status. Missing readiness is shown as unknown.
+- Actual replies use `POST /api/audio/speak?profile=...` with `{"text":"..."}`.
+  The JSON response must contain `ok: true`, `provider`, `mime_type` and a bounded
+  base64 `data_url`. WAV, MP3, OGG and FLAC replies are decoded and encoded as MP3
+  with ffmpeg before playback. Invalid audio fails rather than being relabeled.
+
+Use **Refresh Hermes speech connection** in the unlocked workspace to retrieve
+the current catalog. It does not generate speech or change voice settings;
+a configured renewable sign-in may renew its credentials. Setup-ready means Hermes reports
+the prerequisites, not that a provider has been tested, has credit or will work.
+Only sending a voice turn exercises synthesis and may incur provider charges.
+Known missing speech access/setup stops a Follow Hermes turn before STT or a new
+conversation run. Speech errors never trigger automatic retries or fallback.
+
+The catalog is informational: Hermes's current speak endpoint accepts text and
+profile, not a per-call provider/voice override. To inherit Gemini, choose Gemini
+in that profile's Hermes voice settings and select Follow Hermes here. Other
+providers work through the same relay contract when configured and functional
+in Hermes; they have not all been live-tested by this project. We do not
+temporarily change global Hermes settings to impersonate a per-device override.
+Custom bridge overrides remain limited to Edge and ElevenLabs below.
+
+For a static bearer, expiry or revocation makes the connection unavailable.
+Renew it through the installer's supported Hermes sign-in process, replace the
+private token source, and restart only the bridge so it reloads the credential.
+
+An installer can instead supply `HERMES_SPEECH_SESSION_FILE`, a private writable
+regular JSON file (mode 600) holding an authorized renewable Hermes sign-in.
+Do not set this together with `HERMES_SPEECH_TOKEN` or its `_FILE` counterpart.
+Use the supported native sign-in flow for the target Hermes service; a Webapp
+browser cookie alone may not authorize native bearer/refresh requests.
+The file must contain exactly these fields, with real values supplied securely
+by the installer rather than pasted into chat or committed to Git:
+
+```json
+{"origin":"http://127.0.0.1:9119","profile":"default","provider":"your_auth_provider","access_token":"","refresh_token":"","expires_at":0,"refresh_pending":false}
+```
+
+`expires_at` is the access token's Unix-seconds expiry. Origin and profile must
+match the bridge configuration. The bridge renews a nearly expired session using
+`POST /auth/native/refresh` and atomically saves rotated credentials, keeping
+them off the browser/device. It stores no dashboard password. The session file
+is mutable private state: run one bridge process and do not share it with a
+second client that rotates the same refresh token. This optional file-refresh
+mode is intended for Unix hosts; mounted read-only secrets should use the static
+bearer mode instead.
+
+Before renewal the bridge saves `refresh_pending: true`. If the result is
+ambiguous, interrupted or refused, it will not automatically repeat that refresh,
+even after restart. Reconnect through a fresh authorized sign-in and replace the
+file; do not clear the marker to replay an uncertain refresh. Expired/revoked
+refresh grants also require sign-in. None of this retries speech generation.
+
+Do not use `/api/audio/voice-config` to populate this page: some Hermes surfaces
+return provider credentials there for trusted Desktop clients. This bridge uses
+neither that endpoint nor a full Hermes configuration dump.
+
+## Custom speech settings
 
 `stt_provider` / `stt_model` are independent of TTS `provider` / `tts_model` /
 `voice`. The shorter `provider` field is retained from the seed protocol for TTS.
@@ -129,7 +231,8 @@ file. No config is auto-discovered. No secret fields are permitted in TOML.
 |---|---|
 | STT faster-whisper (default) | `tiny`, `base` (default), `small`, `medium`, `large-v3`; explicitly installed locally |
 | STT ElevenLabs | `scribe_v1`, `scribe_v2`; online audio upload, chargeable |
-| TTS Edge (default) | `tts_model=edge`; `en-US-GuyNeural` or `en-US-JennyNeural`; online text submission |
+| TTS Follow Hermes (default for new devices) | `provider=hermes`; profile's current voice/model/speed; custom fields ignored |
+| TTS custom Edge | `tts_model=edge`; `en-US-GuyNeural` or `en-US-JennyNeural`; online text submission |
 | TTS ElevenLabs | `eleven_multilingual_v2`, `eleven_flash_v2_5`, `eleven_turbo_v2_5`; operator allowlisted voice ID |
 
 For ElevenLabs TTS, configure `elevenlabs_voices` in TOML or repeat the global
@@ -141,7 +244,9 @@ online generation may incur charges. Failures never trigger a paid retry.
 Speed is 0.75–1.5 for Edge, 0.75–1.2 for ElevenLabs. Volume 0–100 is browser
 playback volume, not an encoded amplitude/device acknowledgement.
 
-Saved settings are persisted per turn and used by BOTH speech stages. A saved
+Saved mode/custom settings are persisted per turn and used by BOTH speech stages.
+Follow Hermes resolves its voice at synthesis time rather than freezing a copy
+of the profile's settings in the turn. A saved
 revision is not a physically applied setting: hardware applied revision stays
 null/pending. Missing extras/models/keys fail explicitly with no fallback.
 
@@ -151,6 +256,11 @@ Admin Bearer token: GET `/api/health`, GET/POST `/api/devices`, PUT
 `/api/devices/{device}/settings`, DELETE `/api/devices/{device}`. Create with
 `{"name":"Software test"}`. The response includes a device token ONCE; only its
 SHA-256 hash is persisted. Store it privately if using a non-admin client.
+
+Admin-only GET `/api/speech` returns a narrow provider/setup summary and the
+supported custom bridge providers. It never returns server tokens or provider
+keys. Catalog discovery does not synthesize speech or change voice settings;
+it may renew the server-held sign-in if configured.
 
 Device Bearer token (or operator admin): GET `/api/devices/{device}`, PUT
 `/api/devices/{device}/turns/{request}`, GET the same turn, GET its `/audio`.

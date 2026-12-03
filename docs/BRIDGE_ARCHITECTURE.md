@@ -5,20 +5,46 @@ Local browser / software-device client
   -> loopback FastAPI bridge -> normalize (bounded ffmpeg)
   -> STT (installed faster-whisper OR fixed ElevenLabs HTTP endpoint)
   -> authenticated Hermes POST /v1/runs + GET /v1/runs/{id}
-  -> TTS (online Edge OR fixed ElevenLabs HTTP endpoint)
+  -> TTS (configured Hermes speech HTTP relay OR custom Edge/ElevenLabs)
   -> authenticated per-device output audio
 ```
 
 The device never receives provider/master keys. Hermes alone owns agent identity,
 memory, provider configuration and tool authorization. No direct LLM compatibility
-connector or Hermes MCP is present. Direct optional package adapters replace any
-need to launch, inspect or import a Hermes runtime. No application dotenv is read.
+connector or Hermes MCP is present. The bridge uses HTTP or direct optional
+speech adapters; it does not launch or import Hermes, read its home/config/env,
+or return provider credentials. No application dotenv is read.
 
 One bridge process owns SQLite and serializes pipelines. Local model inference is
 reused on a worker thread, not the event loop; timed-out native work cannot spawn
-another model while still busy. ffmpeg has a 15-second timeout and receives only
+another model while still busy. Input ffmpeg has a 15-second timeout and receives only
 an allowlisted environment. Optional speech modules load lazily. Model setup is
-explicit, separate from voice turns. All adapters use the saved per-turn settings.
+explicit, separate from voice turns. All adapters use the saved per-turn mode
+and custom settings. Follow Hermes resolves the profile's TTS settings at
+synthesis time rather than freezing them in the turn. Its WAV/MP3/OGG/FLAC output
+is decoded and encoded as MP3 with a 30-second ffmpeg timeout and 8-MiB bound.
+
+New devices default to Follow Hermes; existing explicit settings are not
+migrated. Separate loopback speech origin/profile and server-held authentication
+are required; the Runs key is not assumed valid for dashboard/audio routes.
+Catalog reads use the schema and TTS setup matrix, returning only provider IDs,
+active/setup flags and a profile label. The client-direct voice-config route and
+full configuration endpoint are not used. A provider listed in Hermes is not
+necessarily installed, configured, entitled or live-tested. Managed/BYOK rows
+sharing an ID are grouped, with ambiguous readiness reported as unknown.
+
+The inherited endpoint accepts text/profile only. The bridge never temporarily
+changes a global Hermes provider to implement an override. Current custom bridge
+overrides remain Edge/ElevenLabs. STT is independently selected, not inherited.
+
+Authentication can use a static bearer or an explicitly configured private
+renewable session file. Session renewal uses Hermes's native refresh contract,
+bound to origin/profile, with a durable pending marker before dispatch and atomic
+credential replacement. Unresolved renewal is not repeated across restart;
+the operator reconnects. Only one bridge process may own that session file.
+Discovery may renew authentication, but does not generate speech or edit voice
+settings. Known unavailable speech access/setup fails before transcription or
+conversation dispatch. No credentials appear in the AIPI metadata response.
 
 ## Durable authority and ambiguity
 

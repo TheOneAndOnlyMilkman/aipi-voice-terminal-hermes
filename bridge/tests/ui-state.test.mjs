@@ -17,9 +17,11 @@ async function harness(settings={}){
   globalThis.window={addEventListener(){},isSecureContext:false};
   const turn={id:'fixture-turn',status:'completed',transcript:'restored question',reply:'restored answer',timings:{total:1.2},error:''};
   const device={id:'fixture-device',name:'Saved test',revoked:false,desired_revision:1,settings:{provider:'edge',tts_model:'edge',stt_provider:'faster-whisper',stt_model:'base',voice:'en-US-GuyNeural',speed:1,volume:80,...settings}};
+  const catalog={available:true,profile:'default',active_provider:'gemini',tested:false,message:'Configured, not tested',providers:[{id:'edge',status:'ready',active:false},{id:'gemini',status:'ready',active:true},{id:'my-plugin',status:'unknown',active:false}]};
   const calls=[];
   globalThis.fetch=async(path,options)=>{
     calls.push({path,method:options.method||'GET',body:options.body});
+    if(path==='/api/speech')return new Response(JSON.stringify({hermes:catalog,custom_providers:['edge','elevenlabs']}),{status:200});
     if(path.endsWith('/settings'))return new Response(JSON.stringify({...device,settings:JSON.parse(options.body)}),{status:200});
     if(path.endsWith('/audio'))return new Response(new Blob(['fixture audio']),{status:200});
     const body=path==='/api/devices'?[device]:path.endsWith('/turns/fixture-turn')?turn:path==='/api/devices/fixture-device'?{...device,last_turn:turn}:{status:'ready'};
@@ -29,7 +31,7 @@ async function harness(settings={}){
   el('admin-token').value='fixture-admin';
   await el('unlock-form').onsubmit({preventDefault(){}});
   await el('devices').children[0].onclick();
-  return {el,calls};
+  return {el,calls,catalog};
 }
 test('reselecting a device restores its latest result without dispatching work',async()=>{
   const {el,calls}=await harness();
@@ -107,4 +109,30 @@ test('invalid replacement upload cannot send the previous clip',async()=>{
   assert.equal(el('send').disabled,false);
   el('audio-file').files=[{name:'replacement.txt',size:100}];el('audio-file').onchange();
   assert.equal(el('send').disabled,true);
+});
+
+test('Follow Hermes shows discovered providers and disables ignored custom fields',async()=>{
+  const {el,calls}=await harness({provider:'hermes'});
+  assert.equal(el('provider').value,'hermes');
+  for(const id of ['voice','tts-model','speed'])assert.equal(el(id).disabled,true);
+  assert.equal(el('volume').disabled,false);
+  assert.match(el('speech-status').textContent,/gemini/);
+  assert.equal(el('provider-catalog').children.length,3);
+  assert.match(el('provider-catalog').children[2].textContent,/unknown/);
+  await el('settings-form').onsubmit({preventDefault(){}});
+  assert.equal(JSON.parse(calls.find(c=>c.path.endsWith('/settings')).body).provider,'hermes');
+});
+
+test('speech refresh is read-only and custom choices never change Hermes settings',async()=>{
+  const {el,calls,catalog}=await harness({provider:'hermes'});
+  catalog.active_provider='piper';
+  await el('refresh-speech').onclick();
+  assert.match(el('speech-status').textContent,/piper/);
+  el('provider').value='edge';el('provider').onchange();
+  for(const id of ['voice','tts-model','speed'])assert.equal(el(id).disabled,false);
+  assert.equal(el('voice').value,'en-US-GuyNeural');
+  await el('settings-form').onsubmit({preventDefault(){}});
+  const writes=calls.filter(c=>c.method!=='GET');
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].path,'/api/devices/fixture-device/settings');
 });

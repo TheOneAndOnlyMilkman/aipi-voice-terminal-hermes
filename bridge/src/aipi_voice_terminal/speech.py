@@ -20,7 +20,7 @@ class SpeechFailure(Exception):
 
 
 class Speech:
-    def __init__(self, runtime, elevenlabs_key='', transport=None, local_timeout=120):
+    def __init__(self, runtime, elevenlabs_key='', transport=None, local_timeout=120, hermes_speech_token='', hermes_transport=None, hermes_speech_session_file=None):
         self.runtime = runtime
         self.key = elevenlabs_key
         self.transport = transport
@@ -28,6 +28,18 @@ class Speech:
         self.local_task = None
         self.model = None
         self.model_name = None
+        from .hermes_speech import HermesSpeech
+        self.hermes = HermesSpeech(runtime, hermes_speech_token, hermes_transport, hermes_speech_session_file)
+
+    async def metadata(self):
+        return {'hermes': await self.hermes.status(), 'custom_providers': ['edge', 'elevenlabs']}
+
+    async def prepare(self, settings):
+        if self.settings(settings)['provider'] == 'hermes':
+            status = await self.hermes.status()
+            active = next((p for p in status['providers'] if p['active']), None)
+            if not status['available'] or (active and active['status'] in ('needs_keys', 'needs_auth', 'needs_setup')):
+                raise SpeechFailure('Hermes speech is unavailable or needs setup. Check the selected profile and speech connection before sending another recording. No agent run was dispatched.')
 
     @staticmethod
     def settings(values):
@@ -119,7 +131,9 @@ class Speech:
         try:
             if not isinstance(text, str) or not text.strip() or len(text) > 12000:
                 raise SpeechFailure('Reply is empty or exceeds speech limit')
-            if settings['provider'] == 'elevenlabs':
+            if settings['provider'] == 'hermes':
+                await self.hermes.synthesize(text, path)
+            elif settings['provider'] == 'elevenlabs':
                 if settings['voice'] not in self.runtime.elevenlabs_voices:
                     raise SpeechFailure('ElevenLabs voice is not configured by the operator; no request sent')
                 data, media = await self.request('/v1/text-to-speech/'+settings['voice'], limit=MAX_AUDIO,

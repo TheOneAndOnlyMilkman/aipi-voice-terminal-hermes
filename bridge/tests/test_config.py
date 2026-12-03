@@ -71,6 +71,23 @@ class ConfigTests(unittest.TestCase):
             self.assertFalse(run.call_args.kwargs['access_log'])
 
 
+    def test_speech_connection_is_explicit_loopback_profile_scoped_and_credentials_exclusive(self):
+        args = cli.parser().parse_args(['--hermes-speech-origin', 'http://127.0.0.1:9120', '--hermes-profile', 'voice-profile', 'doctor'])
+        runtime = cli.configuration(args)
+        self.assertEqual(runtime.hermes_speech_origin, 'http://127.0.0.1:9120')
+        self.assertEqual(runtime.hermes_profile, 'voice-profile')
+        self.assertEqual(runtime.hermes_origin, 'http://127.0.0.1:8642')
+        for origin in ('https://example.org', 'http://user:pass@127.0.0.1', 'http://127.0.0.1/path'):
+            with self.assertRaises(ValueError): config.RuntimeConfig(hermes_speech_origin=origin)
+        for profile in ('../other', '', 'a' * 65, 'with space'):
+            with self.assertRaises(ValueError): config.RuntimeConfig(hermes_profile=profile)
+        with self.assertRaises(ValueError):
+            config.Credentials.from_env({'HERMES_SPEECH_TOKEN': 'fixture-token', 'HERMES_SPEECH_SESSION_FILE': 'fixture-session.json'})
+        credentials = config.Credentials.from_env({'HERMES_SPEECH_SESSION_FILE': 'fixture-session.json'})
+        self.assertEqual(credentials.hermes_speech_session_file, 'fixture-session.json')
+        self.assertNotIn('fixture-session', repr(credentials))
+
+
 class ProbeTests(unittest.IsolatedAsyncioTestCase):
     async def test_probe_uses_only_authenticated_get_no_redirect(self):
         requests=[]

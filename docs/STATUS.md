@@ -4,8 +4,9 @@
 
 Implemented scope: standalone Python package and static workspace, loopback-only
 Hermes Runs bridge, durable software-device session/idempotency/unknown guards,
-independent installed faster-whisper or ElevenLabs STT and online Edge or
-ElevenLabs TTS, server-side environment/file credentials, explicit model setup,
+independent installed faster-whisper or ElevenLabs STT, Follow Hermes TTS with
+dynamic provider/setup discovery, custom Edge/ElevenLabs overrides, server-side
+environment/file credentials and optional renewable speech sessions, explicit model setup,
 read-only doctor, offline fixture tests and bridge-only CI.
 
 Offline fixtures are not live-provider certification. Fresh-environment package
@@ -14,12 +15,19 @@ speech checks are separate publication gates. No service has been configured or
 restarted by the package. No named minimum Hermes version is claimed; the required
 capability contract is in the bridge quickstart.
 
+New devices follow Hermes; existing saved speech choices remain unchanged.
+The inherited provider is chosen in Hermes, not by temporarily changing its
+global configuration from this workspace. The current Hermes speech endpoint
+does not expose per-request provider/voice overrides. Listed providers are not
+all live-tested or guaranteed configured. An installer must authorize the
+separate speech connection; a working Runs API key alone is not enough.
+
 ## Next milestones (not completed)
 
 1. Community preview validation: fresh installs on supported hosts, current Hermes
    contract checks, authorized live speech checks, real-browser microphone QA,
    privacy/history review and broader inherited firmware/assets/license audit.
-2. Intended EVO integration: board identification, factory backup and identity
+2. Intended AIPI Lite EVO (primary) / original AIPI Lite integration: board identification, factory backup and identity
    preservation, hardware transport/auth provisioning and firmware adaptation.
    Inherited Lite profiles are ancestry, not evidence of EVO support.
 3. Hardware acceptance: measured audio/button/display behavior, applied-settings
