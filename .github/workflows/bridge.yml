@@ -24,8 +24,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - name: Require runner ffmpeg
-        run: command -v ffmpeg
+      - name: Install and verify ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          command -v ffmpeg
+          command -v ffprobe
       - name: Build bridge only and install wheel
         run: |
           python -m pip install build
