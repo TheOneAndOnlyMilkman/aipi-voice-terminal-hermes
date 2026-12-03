@@ -38,9 +38,16 @@ second provider switch that secretly changes your Desktop settings. For a
 separate device voice, the bridge still offers its own Edge and ElevenLabs
 adapters. Existing saved device choices are preserved when you upgrade.
 
+The **Connect a Hermes agent** guide checks a profile's Runs API access and
+optional inherited speech connection, then asks for your approval before saving
+credentials privately on the server. You can connect your primary profile
+without editing TOML, then discover and approve additional profiles. You still
+need credentials authorized by your own Hermes installation; the guide does not
+create keys, ask for a dashboard password or change Hermes configuration.
+
 The **Hermes agent** selector discovers configured profiles and uses their friendly
-names. The installer must enable each additional connection with that profile's
-own Runs credentials and, for inherited voice, authorized speech access. Installed
+names. Each connection needs that profile's own Runs credentials and, for
+inherited voice, authorized speech access. Installed
 but unconnected profiles appear unavailable; the bridge does not start agents or
 borrow another profile's keys. Each device keeps a separate conversation with
 each agent. Switching back resumes that agent's history, and inherited voice

@@ -175,7 +175,7 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
                       hermes_speech_session_file=os.environ.get('HERMES_SPEECH_SESSION_FILE') if hermes_speech_session_file is None else hermes_speech_session_file)
     agent=Agent(runtime.hermes_origin,secret('HERMES_API_KEY',os.environ) if hermes_key is None else hermes_key,agent_transport)
     from .agents import AgentDirectory
-    directory=AgentDirectory(runtime,agent,speech,agent_transport)
+    directory=AgentDirectory(runtime,agent,speech,agent_transport,data_dir or runtime.data_dir)
     store=Store(data_dir or runtime.data_dir)
     store.bind_legacy(runtime.hermes_profile)
     tasks=set(); worker_lock=asyncio.Lock()
@@ -211,10 +211,14 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
         response=await call_next(request)
         response.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"})
         return response
+    from .setup import install_setup
+    install_setup(app,directory,store,require_admin,ACTIVE)
     @app.get('/api/health')
     async def health(request:Request):
         require_admin(request)
-        return {'status':'ready','hardware':'absent','agent_credentials':'provided' if agent.key else 'unavailable','speech':'not probed; dependencies checked when used','cancellation':'not implemented'}
+        try:configured=bool(directory.resolve(runtime.hermes_profile)[0].key)
+        except SpeechFailure:configured=False
+        return {'status':'ready','hardware':'absent','agent_credentials':'provided' if configured else 'unavailable','speech':'not probed; dependencies checked when used','cancellation':'not implemented'}
     @app.get('/api/devices')
     async def devices(request:Request):
         require_admin(request)
@@ -237,7 +241,7 @@ def create_app(admin_token=None,data_dir=None,speech=None,hermes_key=None,agent_
             if current['revision']!=body.expected_revision:raise HTTPException(409,'Device revision changed; reload before choosing an agent')
             if store.one('SELECT id FROM turns WHERE device=? AND status IN ('+','.join('?' for _ in ACTIVE)+')',(did,*ACTIVE)):raise HTTPException(409,'Device has an active or unresolved turn')
         guard(row)
-        if body.profile!=runtime.hermes_profile and body.profile not in runtime.agents:raise HTTPException(422,'Agent is not enabled by the bridge operator')
+        if not directory.enabled(body.profile):raise HTTPException(422,'Agent is not enabled by the bridge operator')
         try:
             _,target_speech=await directory.require(body.profile)
             prepare=getattr(target_speech,'prepare',None)

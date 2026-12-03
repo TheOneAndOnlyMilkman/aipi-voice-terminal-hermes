@@ -46,6 +46,12 @@ Edge voice. Complete the speech connection below before sending a recording, or
 explicitly choose a custom Edge/ElevenLabs voice in the workspace. Upgrades do
 not rewrite existing device settings, credentials, conversations or history.
 
+For a fresh installation, provide the bridge's workspace admin token, start
+`serve`, and use **Connect a Hermes agent** after signing in. You can leave the
+Runs/speech credential environment variables unset and connect them through the
+guide. The admin token is still configured separately; setup does not create it.
+See [guided connection setup](#guided-connection-setup).
+
 ## Hermes capability contract
 
 Run your own Hermes instance separately with a working configured model/provider
@@ -95,8 +101,9 @@ aipi-voice-terminal --data-dir ./private-data --cache-dir ./private-cache serve
 Do not set a nonempty variable and its `_FILE` counterpart together. Restrict
 secret-file permissions to the bridge operator (for example mode 600). Never
 commit private-secrets, private-data, private-cache, audio or tokens. If not using
-ElevenLabs, leave both its variable and file variable unset. No web credential
-management is provided; that is later work. ffmpeg receives only an allowlisted
+ElevenLabs, leave both its variable and file variable unset. Guided setup can
+store write-only Hermes connection credentials; speech-provider key management
+remains outside the workspace. ffmpeg receives only an allowlisted
 non-secret environment. Speech uses direct library/HTTP adapters or the
 authenticated Hermes speech relay, not Hermes subprocesses. Hermes and provider keys are not put in device settings,
 turns, audio URLs or API responses.
@@ -141,12 +148,83 @@ The option reads **Use Hermes Voice Settings ([provider])**, with the current
 provider discovered for the selected device's agent. If discovery fails, it says
 `provider unavailable`, not a stale provider name or a fallback to Edge.
 
+## Guided connection setup
+
+After signing in with the workspace admin token, use **Connect a Hermes agent**:
+
+1. Choose a discovered profile, or enter its canonical ID. On a fresh install,
+   discovery may be unavailable because it needs speech authorization first.
+   Start with your primary profile (usually `default`), then refresh discovery.
+   Missing discovery is not evidence that no other profiles exist.
+2. Enter the loopback Runs and speech addresses **as seen from the bridge server**,
+   not the browser. The primary ID must match the unprefixed Runs service;
+   additional IDs require that listener's `/p/<profile>` routes. This guide does
+   not enable an API, start profiles or reroute Hermes by changing a name.
+3. Enter that profile's Runs API key and, for inherited voice, an authorized
+   speech bearer. The workspace admin token is neither of these. Obtain them
+   privately through your Hermes installation's supported setup/authentication
+   flow, or ask your agent/installer to help without printing secrets in chat.
+   The guide does not request a dashboard password, generate a Runs key or scrape
+   Hermes configuration. A speech bearer can have broad dashboard permissions.
+4. **Check this connection** performs bounded authenticated capability and speech
+   metadata GETs, not a conversation or synthesis test. Credential fields clear
+   after the check. Runs access and inherited voice are reported separately; if
+   speech is unavailable, finish its authorization or choose a custom device voice.
+5. Review the profile and addresses, explicitly approve it, then **Save approved
+   connection**. Replacing a guided connection requires a second replacement
+   checkbox. Connections supplied through startup environment/TOML remain
+   read-only here, including speech-only partial configurations. Saving never changes a device's selected agent automatically.
+6. Choose the saved connection for a device with **Use this agent**. A real voice
+   turn is a separate test and may use paid providers.
+
+The advanced speech-session field references an existing private renewable file
+on the server, bound to this exact origin/profile. It does not copy or relabel
+that file, create a login, or rotate credentials during a setup check. Its access
+credential must currently be valid; renew it securely before checking if needed.
+After saving, ordinary inherited speech can renew through the existing fail-closed
+session mechanism. Do not share a rotating session between clients or processes.
+Static bearers may expire; repeat the check and explicitly replace a guided
+connection when needed, rather than expecting a password-login wizard.
+
+Checked credentials stay only in bridge memory for up to five minutes, with at
+most five pending checks. Discarding or locking requests cancellation of the known draft; an
+interrupted check expires without enabling anything. Save is authenticated,
+revision-checked and refused while any device turn is active or unresolved.
+Saved Runs/static speech keys are mode-600 files beneath the private data
+folder's mode-700 `connection-secrets` directory. `connections.json` contains
+only private references/origins and non-secret publication IDs, not key values. Protect the whole data folder
+and backups. Old credential generations are retained, not automatically erased.
+
+Every approved save has a non-secret publication ID. The page keeps only that
+ID, profile and service origins in tab `sessionStorage` before sending approval;
+no API keys, speech tokens, session filenames or admin tokens are stored there.
+Tab storage must be available to save through the guide. Keep this tab open until
+verification finishes: it survives reloads, not deliberately closing the tab.
+
+Success requires exact profile, origins and publication-ID readback, not merely
+an HTTP success or a still-working old key. Status also identifies validations
+still in flight. If save is interrupted, **refresh connections before trying
+again**. The receipt survives a reload in this tab and is cleared only after a
+match, or explicit draft cancellation plus fresh unmatched-status readback.
+A draft cancelled or expired during validation cannot publish afterward. Once
+filesystem publication begins the draft is consumed and is never replayed.
+The reference directory is fsynced during status confirmation; a storage flush
+failure remains unverified rather than being reported successful. Do not delete
+registry/history files to bypass uncertainty. A corrupt or overlapping managed
+registry fails closed; reconcile it with startup configuration rather than
+silently overriding one connection source with another.
+
+This is an admin-only, same-origin, private-loopback setup flow, not a public
+credential portal or automatic Hermes installation. It does not grant a device
+administrative access. The manual configuration below remains supported.
+
 ## Choosing an agent
 
 The workspace lists profiles from authenticated `GET /api/profiles`, using their
 canonical IDs for routing and their display names for labels. Merely being
 installed, or reporting a running gateway, is not enough. Additional profiles
-are disabled unless the operator explicitly configures a connection:
+are disabled unless the operator explicitly approves a guided connection above
+or configures one manually:
 
 ```toml
 [bridge.agents.voice-assistant] # Replace with your installed canonical profile ID.

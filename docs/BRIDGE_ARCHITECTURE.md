@@ -46,6 +46,39 @@ Discovery may renew authentication, but does not generate speech or edit voice
 settings. Known unavailable speech access/setup fails before transcription or
 conversation dispatch. No credentials appear in the AIPI metadata response.
 
+## Guided connection authority
+
+Admin-only setup separates a non-persisting credential check from explicit owner
+approval. Fresh installs can bootstrap the primary connection by canonical ID;
+profile discovery requires an existing authorized speech connection and reports
+its absence distinctly. Setup checks use authenticated capability/catalog GETs,
+never model or audio generation. An optional existing session is inspected and
+its currently valid access token used only for metadata; setup does not rotate
+or copy that session. Normal inherited speech retains its existing refresh path.
+
+At most five expiring drafts hold write-only credentials in server memory. Save
+checks actual boolean approval, immutable startup-configured targets, registry
+revision and all active/unresolved turns before and after a capability await.
+Managed replacement needs separate consent; startup speech-only authorization
+is also immutable. Credential-generation directories and their parent links are
+fsynced before one atomic, fsynced `connections.json` reference publication.
+The draft is consumed before publication; an uncertain write is not replayed or
+compensated by deleting files. Each target records its approved publication ID;
+status returns that ID, its actual service origins, registry revision and pending
+save IDs, not just startup defaults. Status confirmation fsyncs the reference
+directory, failing closed if durability cannot be established. A non-secret tab
+receipt lets UI reloads compare the exact approved generation; failed/mismatched
+readback cannot announce success. Cancellation/expiry is rechecked after the
+capability await. Read status to reconcile. Existing generations
+remain private for operator retention/rollback decisions.
+
+Managed connections are loaded on restart and cached by exact registry target;
+replacement invalidates only that target. Overlap with explicit startup targets
+or malformed registry state fails closed. No secret retrieval endpoint exists;
+credential-bearing requests are authenticated before bounded body parsing and
+validation responses omit input values. This adds private connection onboarding,
+not a multi-user vault, automatic Hermes API setup or native password sign-in.
+
 ## Durable authority and ambiguity
 
 Profile discovery is not authorization. The default connection is retained;

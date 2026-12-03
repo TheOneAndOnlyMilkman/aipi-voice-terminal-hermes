@@ -11,7 +11,10 @@ read-only doctor, offline fixture tests and bridge-only CI. The workspace also
 discovers installed agent profiles, enables operator-configured authenticated
 connections, and keeps separate persistent conversations per device/profile.
 Inherited speech and its discovery-populated option label follow the selected
-agent. Installed profiles without usable connections remain disabled.
+agent. Installed profiles without usable connections remain disabled. Guided
+admin setup now supports manual bootstrap, discovery when authorized, bounded
+access checks, explicit approval and private credential persistence without
+connection TOML edits. It does not provision Hermes APIs/keys or dashboard login.
 
 Offline fixtures are not live-provider certification. Fresh-environment package
 installation, independent code review and operator-authorized live capability/
@@ -38,7 +41,8 @@ separate speech connection; a working Runs API key alone is not enough.
    acknowledgement, compatible A/B rollback and separate USB factory recovery.
    No build/flash recommendation until these are independently verified.
 4. Operator UX: cancellation and approval-resolution UI (with explicit authority),
-   credential management, retention tooling and graceful native-worker recovery.
+   speech-provider credential management, native sign-in onboarding, retention
+   tooling and graceful native-worker recovery.
 
 No hardware is physically verified by this preview. Firmware source and inherited
 firmware workflows are unchanged; adding bridge CI neither enables nor certifies

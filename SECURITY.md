@@ -7,12 +7,24 @@ Hermes agent and inspect pending approval/clarification in your normal interface
 It never auto-approves actions, resolves controls or confirms cancellation.
 
 Keep AIPI_ADMIN_TOKEN, HERMES_API_KEY, HERMES_SPEECH_TOKEN and ELEVENLABS_API_KEY server-side, injected
-by environment or private *_FILE files. Do not reuse the admin token as a device
+by environment/private *_FILE files or the explicitly approved guided Hermes
+connection flow. Do not reuse the admin token as a device
 credential. Do not send master keys to devices, URLs, screenshots, issues, source,
-logs or test fixtures. TOML settings are non-secret. Web credential management is
-not implemented. Restrict runtime, cache, credential and backup directories to the
+logs or test fixtures. TOML settings are non-secret. The private admin page accepts
+write-only Runs/speech credentials for the selected connection, clears its fields
+after checking/locking, and never retrieves saved secrets. Pending server-memory
+drafts expire after five minutes and are bounded to five; only explicit approval
+publishes private mode-600 credential files and an atomic reference registry.
+Validation errors never echo request input. Managed replacement requires consent;
+startup-configured connections cannot be overwritten by the guide. Restrict
+runtime, cache, credential and backup directories to the
 operator. The browser retains its entered admin token only in memory until lock/
-reload; locking is not cancellation of an already submitted turn.
+reload; locking is not cancellation of an already submitted turn. The guide uses
+tab sessionStorage only for a non-secret publication ID/profile/service-origin
+receipt, never credentials or session filenames. Exact confirmed readback is
+required for success; interrupted or mismatched saves retain the receipt without
+replaying the write. An unmatched receipt can be cleared only after cancellation
+and fresh status readback.
 
 Follow Hermes uses a separately authorized dashboard/audio bearer, not assumed
 equivalent to the Runs key. That bearer may have broad dashboard permissions;
@@ -26,7 +38,7 @@ bearing client-direct voice-config endpoint or return full Hermes config.
 
 Transcripts, replies and output audio persist locally until operator cleanup.
 Agent discovery exposes only validated profile IDs, labels and connection
-status. Additional targets require explicit operator configuration and private
+status. Additional targets require explicit operator approval/configuration and private
 credential files; installed directories are not authority to invoke them.
 Profile selection is admin-only and preserves separate device/profile sessions.
 The bridge does not rewrite credential profile bindings, reuse a legacy session

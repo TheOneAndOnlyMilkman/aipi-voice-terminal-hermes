@@ -40,6 +40,35 @@
     <p><a href="https://github.com/TheOneAndOnlyMilkman/aipi-voice-terminal-hermes/blob/hermes/bridge/README.md#credentials-and-serving" target="_blank" rel="noopener noreferrer">Installation guide: credentials and serving</a></p>
   </details>
 </section>
+<section id="connection-setup" class="panel" aria-labelledby="setup-title" hidden>
+  <div class="section-head"><h2 id="setup-title">Connect a Hermes agent</h2><span class="mono muted">Check → review → approve</span></div>
+  <p class="small muted">Start here on a fresh installation, or connect another approved profile. This does not create an agent, enable every discovered profile, or change Hermes settings.</p>
+  <p id="setup-status" class="small muted" role="status" aria-live="polite">Sign in to configure agent connections.</p>
+  <p id="setup-result" class="small" role="status" aria-live="polite" hidden></p>
+  <button id="setup-dismiss-receipt" type="button" hidden>Cancel draft and clear unmatched receipt</button>
+  <p class="small muted">Only a non-secret verification receipt (profile, addresses and publication ID) is kept in this tab across reloads. Keys and the admin token are not stored there. Keep the tab open until the save is verified.</p>
+  <form id="setup-form" autocomplete="off">
+    <label for="setup-known-profile">Profiles reported by Hermes</label><select id="setup-known-profile" aria-describedby="setup-status"><option value="">Enter a profile ID below</option></select>
+    <div class="fields">
+      <div><label for="setup-profile">Profile ID</label><input id="setup-profile" value="default" required maxlength="64" pattern="[a-z0-9][a-z0-9_-]{0,63}" spellcheck="false" aria-describedby="setup-routing-help"></div>
+      <div><label for="setup-runs-origin">Runs API address on the server</label><input id="setup-runs-origin" type="url" value="http://127.0.0.1:8642" required maxlength="200" spellcheck="false"></div>
+      <div><label for="setup-api-key">Runs API key for this profile</label><input id="setup-api-key" type="password" required maxlength="16384" autocomplete="new-password" spellcheck="false" aria-describedby="setup-credential-help"></div>
+      <div><label for="setup-speech-origin">Hermes speech service on the server</label><input id="setup-speech-origin" type="url" value="http://127.0.0.1:9119" required maxlength="200" spellcheck="false"></div>
+      <div><label for="setup-speech-token">Speech bearer token (optional)</label><input id="setup-speech-token" type="password" maxlength="16384" autocomplete="new-password" spellcheck="false" aria-describedby="setup-credential-help"></div>
+    </div>
+    <p id="setup-routing-help" class="small muted">Addresses refer to the machine running the bridge, not your browser. Only loopback HTTP is supported. The primary profile uses the configured unprefixed Runs endpoint; other IDs require that listener to serve /p/&lt;profile&gt;/v1/runs. A profile name alone cannot start or reroute Hermes.</p>
+    <details class="small"><summary>Use an existing renewable speech session instead</summary><label for="setup-session-file">Private session filename on the bridge server</label><input id="setup-session-file" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="setup-session-help"><p id="setup-session-help" class="muted">Advanced: name an already-authorized, private session file bound to this exact speech address and profile. Leave the bearer field empty. Never copy or relabel another client's rotating session. Setup does not create this file or ask for your dashboard password.</p></details>
+    <p id="setup-credential-help" class="small muted">Keys are write-only: sent to this private bridge, cleared from this page after checking, and saved in private server files only after approval. They are never returned or placed on a device. Runs and speech use separate authorization; do not paste the workspace admin token here. Without speech access, choose a custom Edge/ElevenLabs device voice instead of inherited voice.</p>
+    <div class="settings-foot"><button id="setup-check" type="submit">Check this connection</button><button id="setup-refresh" type="button">Refresh connections</button></div>
+  </form>
+  <div id="setup-review" class="setup-review" hidden>
+    <h3>Review this connection</h3><p id="setup-summary" class="small"></p>
+    <label class="setup-consent" for="setup-approval"><input id="setup-approval" type="checkbox">I approve this profile for use through this bridge.</label>
+    <label class="setup-consent" id="setup-replace-row" for="setup-replace" hidden><input id="setup-replace" type="checkbox">Replace this profile's existing guided connection.</label>
+    <div class="settings-foot"><button id="setup-save" type="button" disabled>Save approved connection</button><button id="setup-edit" type="button">Discard check and edit</button></div>
+  </div>
+  <details class="small"><summary>Where do I get these credentials?</summary><p>Ask your Hermes agent or installer to identify the selected profile's authenticated Runs API and authorized speech access, and help you transfer the credentials securely without displaying them in chat. A working model or installed profile alone does not enable the API.</p><p>Use your Hermes installation's supported authentication flow. The speech bearer may grant broad dashboard access: keep this workspace private, do not reuse another profile's credentials, and never disable Hermes authentication to make setup pass.</p><p><a href="https://github.com/TheOneAndOnlyMilkman/aipi-voice-terminal-hermes/blob/hermes/bridge/README.md#guided-connection-setup" target="_blank" rel="noopener noreferrer">Guided setup and server prerequisites</a></p></details>
+</section>
 <div id="workspace" hidden>
 <section class="panel" aria-labelledby="voice-title">
   <div class="section-head"><h2 id="voice-title">Voice settings</h2><span class="mono muted" id="revision">Not loaded</span></div>
@@ -59,7 +88,7 @@
   <div id="speed-field"><label for="speed">Custom speed (ElevenLabs maximum 1.2)</label><input id="speed" type="number" min="0.75" max="1.5" step="0.05" value="1" required></div>
   <div><label for="volume">Playback volume <output id="volume-value">80%</output></label><input id="volume" type="range" min="0" max="100" value="80"></div></div>
   <div class="settings-foot"><button type="submit" id="save">Save voice settings</button><p class="small muted" id="settings-status">Hardware acknowledgement pending. Software turns use the saved revision.</p></div>
-  <p class="small muted">Credentials come from server environment or private files. Web credential management is future work; selection does not check account availability or authorize purchases.</p>
+  <p class="small muted">Connect Hermes agents above, or keep existing server-side configuration. Speech-provider keys remain server-side; choosing a voice does not authorize purchases.</p>
   </form>
   <p id="speech-mode-help" class="small muted">Follow Hermes uses the connected profile's provider, voice, model and speed for each reply, including later changes. Choose that provider in Hermes, not here. Custom settings affect only this device; volume stays device-specific in either mode.</p>
   <p id="speech-status" class="small muted" role="status" aria-live="polite">Speech connection not checked.</p>
