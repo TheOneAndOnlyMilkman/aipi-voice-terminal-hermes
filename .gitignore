@@ -24,3 +24,11 @@ muse-simulator.ppm
 # Local gadget provisioning and original-device flash backups.
 .sdk-token
 /backups/
+
+# Portable bridge local-only state/configuration (never publish).
+private-data/
+private-cache/
+private-secrets/
+bridge.local.toml
+*.egg-info/
+/bridge/dist/

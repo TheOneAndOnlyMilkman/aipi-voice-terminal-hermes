@@ -1,0 +1,35 @@
+# Security policy — bridge preview
+
+This is a loopback-only, single trusted operator, single-process preview. Do not
+expose it on a public interface or treat it as a hardened multi-user service.
+The bridge does not constrain Hermes tool authority: use an appropriately scoped
+Hermes agent and inspect pending approval/clarification in your normal interface.
+It never auto-approves actions, resolves controls or confirms cancellation.
+
+Keep AIPI_ADMIN_TOKEN, HERMES_API_KEY and ELEVENLABS_API_KEY server-side, injected
+by environment or private *_FILE files. Do not reuse the admin token as a device
+credential. Do not send master keys to devices, URLs, screenshots, issues, source,
+logs or test fixtures. TOML settings are non-secret. Web credential management is
+not implemented. Restrict runtime, cache, credential and backup directories to the
+operator. The browser retains its entered admin token only in memory until lock/
+reload; locking is not cancellation of an already submitted turn.
+
+Transcripts, replies and output audio persist locally until operator cleanup.
+Selected online providers receive audio (ElevenLabs STT) or reply text (Edge or
+ElevenLabs TTS); they have their own terms, privacy rules and possible charges.
+A local faster-whisper/Edge pipeline is NOT fully offline. No generation is
+silently retried or switched to another provider after failure. Unknown execution
+can continue upstream; preserve the request ID and inspect it before new work.
+
+For suspected exposure: stop new submissions, revoke affected device credentials,
+rotate affected server keys at their issuers and inspect outstanding Hermes runs.
+Revocation does not cancel upstream work. Never delete unknown turn state to
+force a retry. Do not upload a runtime database or private audio as bug evidence.
+
+Report suspected vulnerabilities privately through the repository host's private
+security reporting facility if enabled. If none is enabled, ask maintainers for a
+private channel without disclosing exploit details or credentials in a public
+issue. No private contact address or response-time commitment is invented here.
+
+Before publishing source/history/releases, perform a separate secret/privacy and
+inherited asset/license review. No hardware or firmware safety assurance is made.

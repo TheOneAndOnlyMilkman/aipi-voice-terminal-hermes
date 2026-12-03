@@ -1,105 +1,45 @@
-## AIPI fork (aipi-cloud)
+# AIPI Voice Terminal for Hermes
 
-This is AIPI's fork of `facebookincubator/muse-gadget-sdk` (base commit
-`812c46f`), published to satisfy the Apache 2.0 source obligation for the
-firmware AIPI ships on the AIPI Lite. Changes on top of upstream:
+A community voice accessory built on the Muse/AIPI lineage. This milestone is a
+portable, loopback-only **server software preview**, not working custom firmware
+or a hardware-supported release. Your own Hermes instance supplies its agent
+identity, memory, model and tools. The bridge uses only the authenticated Hermes
+Runs API; it has no direct OpenAI/Claude connector and no Hermes MCP connector.
 
-- SDK token from NVS, set over USB (`>sdk.token=`) - see `docs/FIRMWARE_CONTRACT.md`
-- TTS service setup over USB (`>tts.*=`), release builds ship placeholders
-- Status fields (`sdk_token`, `tts`) and the 128 px AIPI Lite screens
-- The Jollybot avatar has been replaced with AIPI's own placeholder character
-  (`tools/muse/AVATAR_RECIPE.md`); the Meta-owned `jollybot.gif` asset must not
-  be redistributed
+## Start here
 
-Build the AIPI Lite profile:
+- [Bridge quickstart](bridge/README.md): Python 3.11+, ordinary venv/pip install,
+  explicit model setup, independent STT/TTS selection and read-only doctor.
+- [Architecture and safety contract](docs/BRIDGE_ARCHITECTURE.md)
+- [Status and roadmap](docs/STATUS.md)
+- [Security and private data](SECURITY.md)
+- [Third-party/new-file notices](docs/THIRD_PARTY.md)
 
-```sh
-cd esp32
-tools/muse/board.sh build aipi        # -> build-muse-aipi/
-```
+The preview includes an operational browser workspace with software test devices,
+record/upload, saved voice settings, transcripts, replies and authenticated audio.
+Default speech is local faster-whisper `base` plus online Edge TTS. ElevenLabs
+STT and TTS can be selected independently with server-injected credentials.
+No provider is silently substituted and paid/ambiguous requests are not retried.
 
-Firmware binaries distributed by AIPI are built from this repository and
-published at the [Muse on AIPI installer](https://aipi.com). Upstream project
-and licence below.
+No device is connected or physically verified by this milestone. EVO is the
+intended future hardware target, not a tested board profile. Existing firmware is
+preserved for ancestry; this README is not permission or instructions to flash it.
+Hardware acceptance, full inherited firmware/assets audit, backup/identity
+preservation and recovery/rollback verification remain pending.
 
----
-<!--
-Copyright (c) Meta Platforms, Inc. and affiliates.
+## Ancestry and license
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This fork starts from AIPI's Muse-derived source at
+`7eb644e184495d7be57553f860b6576629117d35`. The prior AIPI README describes its
+Muse base as `812c46f`. The previous root README is retained **verbatim** at
+[docs/upstream/README.md](docs/upstream/README.md); its relative links describe the
+original root layout. Upstream firmware, LICENSE, CONTRIBUTING and
+CODE_OF_CONDUCT remain unchanged.
 
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
--->
-
-# Muse Gadgets
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/images/muse-gadgets-dark.png">
-    <img src=".github/images/muse-gadgets-light.png" width="900" alt="Muse gadgets: a Waveshare round AMOLED, an M5Stack StickS3, Muse Home Link, a Raspberry Pi and a Seeed reTerminal e-ink display">
-  </picture>
-</p>
-
-Muse gadgets are open source devices you build yourself. Program an
-off-the-shelf ESP32 board or set up a Raspberry Pi with our device SDKs, then
-connect Muse to your displays, buttons, sensors, actuators, and whatever else
-you've got lying on your workbench.
-
-We open sourced the SDKs and firmware here. It's built by hackers, for hackers,
-just for fun. Side effects of tinkering may include bricked boards, voided
-warranties, brownouts, or bankruptcies. Proceed at your own risk!
-
-| | |
-|---|---|
-| [**ESP32 Device SDK**](esp32) | Connect your ESP32 board to Muse through our open source SDK. Throw in a screen to show images, add audio in and out, or wire up other sensors. |
-| [**Linux Device SDK**](linux) | Turn that spare Raspberry Pi or Linux box into a Muse gadget. Hack in your own commands to let Muse handle sysadmin chores or your Home Assistant setup. |
-
-Before you flash or pair a gadget, get an
-[SDK token](https://gadgets.muse.ai/settings/sdk-tokens) and review the
-[Gadget SDK Terms](https://gadgets.muse.ai/sdk-terms). Every gadget needs a
-token to pair.
-
-ESP32 and Linux gadgets pair with the Muse app on iOS and Android, via
-Settings > Devices. Turn on Developer mode there first, then look for devices
-prefixed with "MuseGadget".
-Each directory has a `README.md` to get started and an `AGENTS.md` for coding
-agents like [Muse Code](https://developer.meta.com/ai/lp/muse-code/).
-
-For battery-input power profiling, see the [porting recipe](esp32/docs/power/README.md).
-The opt-in diagnostic core is board-neutral; boards supply its hooks and state
-matrices, and [power_sweep.py](esp32/tools/power/power_sweep.py) drives the
-USB-free sweep. The isolated diagnostic does not pair or need an SDK token;
-fixture safety and explicit hardware authorization still come first, as the
-[PPK2 rules](esp32/docs/power/ppk2.md) describe.
-
-## Community
-
-Meet other hackers who are building and customizing Muse gadgets in our
-community [Discord](https://discord.gg/3bhjCkZdd6). Get inspired, support each
-other, and share what you make.
-
-## License
-
-Muse Gadgets is licensed under the Apache License, Version 2.0, found in
-[`LICENSE`](LICENSE), except for these third-party files, which keep their
-upstream licenses:
-
-| Path | Upstream | License |
-|---|---|---|
-| [`esp32/components/minimp3/include/minimp3.h`](esp32/components/minimp3) | [lieff/minimp3](https://github.com/lieff/minimp3) | CC0-1.0, see [`LICENSE`](esp32/components/minimp3/LICENSE) |
-| [`esp32/components/muse/boards/ostb_echoear_display_init.h`](esp32/components/muse/boards/ostb_echoear_display_init.h) | [78/xiaozhi-esp32 ESP-VoCat panel sequence](https://github.com/78/xiaozhi-esp32/blob/0d576d3d4c049c6f55eaf879725dc23e516511b4/main/boards/espressif/esp-vocat/esp_vocat.cc) | MIT, retained in the file header |
-| [`esp32/main/pixel_font.c`](esp32/main/pixel_font.c) | Adafruit GFX `glcdfont.c` | BSD-2-Clause, in the file header |
-
-Dependencies fetched at build time are under their own licenses: ESP-IDF
-components (into `esp32/managed_components/`), and the simulator's LVGL and
-SDL (listed in [`esp32/simulator/THIRD_PARTY.md`](esp32/simulator/THIRD_PARTY.md)).
-
-The Apache License does not cover the [Jollybot avatar](esp32/avatar).
+New bridge code, tests, documentation and bridge CI are Apache-2.0, consistent
+with the inherited root [LICENSE](LICENSE). Existing third-party exceptions and
+notices still apply. The Meta-owned Jollybot artwork is excluded from this
+license: inherited history may retain it, but it must not be redistributed in
+new assets or releases. The bridge package contains no inherited avatar art or
+firmware. Do not infer a completed repository-wide licensing audit from this
+software-only package boundary.

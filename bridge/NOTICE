@@ -1,0 +1,13 @@
+AIPI Voice Terminal for Hermes — portable server software preview
+
+New bridge implementation, static workspace, tests, documentation and bridge CI:
+licensed under the Apache License, Version 2.0. See LICENSE.
+
+This community project preserves the AIPI / Meta Muse source lineage. Inherited
+firmware and third-party exceptions retain their original notices. The inherited
+README is preserved in docs/upstream/README.md in the source repository.
+
+No Jollybot artwork, model weights, third-party speech SDK source or firmware
+binary is included in this Python distribution. The Apache grant does not cover
+Jollybot artwork retained in inherited project history. Do not redistribute that
+artwork in new assets/releases. Dependencies retain their own licenses and terms.

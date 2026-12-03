@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<meta name="description" content="AIPI Voice Terminal for Hermes: loopback software preview.">
+<meta name="theme-color" content="#111111"><title>AIPI / Hermes</title>
+<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<!-- Operational app adaptation. First deal: lunar-grey-bronze / instrument / soft. No marketing hero, device mock, invented telemetry or decorative charts. -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header><a class="wordmark" href="/">Hermes<span class="slash"> / </span><span class="muted">Devices</span></a><span class="local">Loopback workspace</span></header>
+<div class="shell">
+<aside aria-label="Device navigation">
+  <div class="aside-head"><span class="mono">Device workspace</span><span class="dot" aria-hidden="true"></span></div>
+  <h2>Hardware</h2><p class="muted">No hardware connected or verified.</p><p class="small muted">Provisioning, custom firmware and phrase storage are not implemented.</p>
+  <div class="aside-head divider"><h2>Software devices</h2></div>
+  <div id="devices"><p class="muted">Sign in to load devices.</p></div>
+  <button id="create" disabled>Add test device</button>
+  <p class="small muted">A software device exercises the voice pipeline. It does not emulate EVO hardware.</p>
+</aside>
+<main id="main">
+<div class="page-heading"><div><p class="eyebrow">AIPI Voice Terminal / Software preview</p><h1>Device workspace</h1><p class="muted" id="selection">Choose a software device to test Hermes voice.</p></div><span class="session" id="security">Locked</span></div>
+<section id="access" class="panel" aria-labelledby="access-title">
+  <h2 id="access-title">Workspace access</h2>
+  <form id="unlock-form"><label for="admin-token">Admin token</label><div class="access-row"><input id="admin-token" type="password" autocomplete="off" spellcheck="false" required><button type="submit">Sign in</button><button id="lock" type="button" disabled>Lock workspace</button></div></form>
+  <p class="small muted">Kept in memory until you lock or reload. Hermes credentials stay on the server.</p>
+</section>
+<div id="workspace" hidden>
+<section class="panel" aria-labelledby="voice-title">
+  <div class="section-head"><h2 id="voice-title">Voice settings</h2><span class="mono muted" id="revision">Not loaded</span></div>
+  <form id="settings-form">
+  <div class="fields"><div><label for="stt-provider">STT provider</label><select id="stt-provider"><option value="faster-whisper">faster-whisper · local installed model</option><option value="elevenlabs">ElevenLabs · online / chargeable</option></select></div>
+  <div><label for="stt-model">STT model</label><select id="stt-model"><option>tiny</option><option selected>base</option><option>small</option><option>medium</option><option>large-v3</option><option>scribe_v1</option><option>scribe_v2</option></select></div>
+  <div><label for="provider">TTS provider</label><select id="provider"><option value="edge">Edge · online</option><option value="elevenlabs">ElevenLabs · online / chargeable</option></select></div>
+  <div><label for="tts-model">TTS model</label><select id="tts-model"><option>edge</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select></div>
+  <div><label for="voice">Voice (Edge name or operator-configured ElevenLabs ID)</label><input id="voice" list="edge-voices" value="en-US-GuyNeural" required maxlength="80"><datalist id="edge-voices"><option value="en-US-GuyNeural"><option value="en-US-JennyNeural"></datalist></div>
+  <div><label for="speed">Speech speed (ElevenLabs maximum 1.2)</label><input id="speed" type="number" min="0.75" max="1.5" step="0.05" value="1" required></div>
+  <div><label for="volume">Playback volume <output id="volume-value">80%</output></label><input id="volume" type="range" min="0" max="100" value="80"></div></div>
+  <div class="settings-foot"><button type="submit" id="save">Save voice settings</button><p class="small muted" id="settings-status">Hardware acknowledgement pending. Software turns use the saved revision.</p></div>
+  <p class="small muted">Credentials come from server environment or private files. Web credential management is future work; selection does not check account availability or authorize purchases.</p>
+  </form>
+</section>
+<section class="panel test-panel" aria-labelledby="test-title">
+  <div class="section-head"><h2 id="test-title">Voice test</h2><span class="mono muted">STT → Hermes → TTS</span></div>
+  <p class="muted">Record up to 30 seconds, or choose a WAV or WebM file. Selected online providers receive audio or reply text. Edge is online, not offline.</p>
+  <div class="capture"><button id="record" type="button">Record microphone</button><div class="file-field"><label for="audio-file">Audio recording · 4 MiB maximum</label><input id="audio-file" type="file" accept="audio/wav,audio/webm,.wav,.webm"></div></div>
+  <div class="send-row"><p id="recording-status" class="small muted">No recording selected.</p><button class="primary" id="send" disabled>Send test turn</button></div>
+  <div class="turn-state" role="status" aria-live="polite" id="turn-state">Ready for a recording.</div>
+  <p id="request-id" class="mono small muted"></p>
+  <div class="conversation"><div><h3>Transcript</h3><p id="transcript" class="text-output muted">No transcript yet.</p></div><div><h3>Hermes reply</h3><p id="reply" class="text-output muted">No reply yet.</p></div></div>
+  <audio id="player" controls hidden aria-label="Hermes spoken reply"></audio>
+  <p id="timings" class="mono small muted">Timings appear after each actual stage.</p>
+</section>
+<section class="device-actions"><p class="small muted">A dedicated API session persists for this software device. Approval or unknown execution blocks later turns; inspect it in Desktop. Cancellation is not implemented.</p><button id="revoke">Revoke test device</button></section>
+</div>
+<p id="notice" role="status" aria-live="polite"></p>
+</main></div>
+</body></html>
